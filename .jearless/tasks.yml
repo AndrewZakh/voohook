@@ -1,0 +1,83 @@
+# The eternal jearless task registry (README: frozen facts only, no live state).
+# Status is never stored: available = here without a branch; in_progress = a branch
+# on origin; done = a merge commit in main.
+tasks:
+  core:
+    - id: 1
+      summary: 'extract shared core: git ops, YAML config loading/validation, exit codes, skip_merges'
+      description: |
+        The overlap of auto-version-hook and submodule-hook (git fetch/ls-remote/
+        ls-tree/index reads, config discovery and validation, JSON output,
+        merge-commit detection) becomes voohook.core — the only step of the
+        migration with real design work; the rest is mechanics on top of it.
+      story_points: 3
+  version:
+    - id: 1
+      summary: 'port auto_version_hook onto voohook.core'
+      description: |
+        Keep branch_flow semantics, --graph, --dry-run, --json, version_files
+        mirrors and the e2e tests (trunk-based + GitFlow, catch-up, merge-skip).
+        The command surfaces as `voohook version`.
+      story_points: 3
+  submodule:
+    - id: 1
+      summary: 'port submodule_hook onto voohook.core'
+      description: |
+        Pre-commit pin verdicts (the four-row decision table) plus the pre-push
+        dangling-commit check (`--push`), with tests on real submodules.
+        Read-only stays read-only: the hook changes nothing.
+        Surfaces as `voohook submodule` and `voohook submodule --push`.
+      story_points: 3
+  cli:
+    - id: 1
+      summary: 'full CLI: version/submodule subcommands + combined --check'
+      description: |
+        `voohook --check` runs both validators for one CI job in target repos.
+        Open question to decide here: one pre-commit invocation running both,
+        or two separate entries in install.sh / .pre-commit-hooks.yaml.
+      story_points: 2
+    - id: 2
+      summary: 'unified voohook.yml as an additive third config source (post-migration)'
+      description: |
+        Today the version config is version-hook.yml and the submodule pins live
+        in env.yml. A single optional voohook.yml would be prettier, but only
+        additive — existing parent-project configs must keep working unchanged.
+      story_points: 2
+  infra:
+    - id: 1
+      summary: 'install.sh (pre-commit + pre-push) and .pre-commit-hooks.yaml'
+      description: |
+        One install script (based on auto-submodule's, it already installs both
+        hooks) and the pre-commit framework manifest with two ids:
+        voohook-version and voohook-submodule.
+      story_points: 2
+    - id: 2
+      summary: 'CI examples for target repos + own workflows'
+      description: |
+        Four example jobs (GitHub Actions + GitLab for both validators) under ci/,
+        and this repo's own workflows: lint+tests, self version-check, release-tag.
+      story_points: 2
+  docs:
+    - id: 1
+      summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
+      description: |
+        Remove the WIP banner once cli/1 lands; CHANGELOG starts clean with the
+        parents' histories linked; both parent BACKLOGs merge into one;
+        docs/branch-flow-design.md comes over from auto-version-hook.
+      story_points: 2
+  release:
+    - id: 1
+      summary: 'dogfood self-versioning, release 0.1.0, reserve the name on PyPI'
+      description: |
+        voohook versions itself via version-hook.yml (no external dependency on
+        auto-version-hook anymore). Tag 0.1.0. Reserve `voohook` on PyPI even if
+        releases keep installing via git+https for now.
+      story_points: 2
+    - id: 2
+      summary: 'sunset the parent repos: banner + archive, keep them clonable'
+      description: |
+        Final commit to auto-version-hook and auto-submodule: "Moved to voohook"
+        banner in both READMEs. Archive both — archiving blocks pushes but not
+        clones, so existing pre-commit `rev: latest` users keep working.
+        Not before voohook reaches 1.0.0.
+      story_points: 1

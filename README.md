@@ -1,0 +1,159 @@
+# voohook
+
+![OWL-THAT-WATCHES](./assets/logo-dark.svg)
+
+<!-- badges: release (dynamic from env.yml), CI -->
+
+**Git hooks that keep your version and your submodule pins honest.**
+
+> Work in progress: voohook is being assembled from
+> [auto-version-hook](https://github.com/AndrewZakh/auto-version-hook) and
+> [auto-submodule](https://github.com/AndrewZakh/auto-submodule).
+> The migration registry lives in [.jearless/tasks.yml](.jearless/tasks.yml).
+
+voohook is a pair of Python git hooks (pre-commit + pre-push) with a shared
+CI validator, built around one idea: `env.yml` at the repository root is the
+single source of truth for *what this repo is* — its version and the exact
+commits its submodules are pinned to. The hooks make sure the truth in the
+file and the truth in git never drift apart.
+
+The **v** is for *version* — and the rest of it is the sound the owl makes.
+voohook lives in the same forest as [jearless](https://github.com/AndrewZakh/jearless):
+tree trunks of projects, branches, and small nocturnal tooling.
+
+It is the merger of two projects:
+[auto-version-hook](https://github.com/AndrewZakh/auto-version-hook) (branch-driven
+semver bumps, declarative `branch_flow`) and
+[auto-submodule](https://github.com/AndrewZakh/auto-submodule) (submodule pin
+enforcement, dangling-commit pre-push). One stack (Python + PyYAML, nothing else),
+one config file, one install script, one set of exit codes.
+
+## Two hooks, one file
+
+| | `voohook version` | `voohook submodule` |
+|---|---|---|
+| Stage | pre-commit | pre-commit + pre-push |
+| Reads | branch name, `origin/<target>`, `env.yml` | `env.yml` pins, git index, `origin/<lookup_branch>` |
+| Writes | **yes** — bumps the version, `git add`s it | **never** — read-only verdicts |
+| Blocks when | branch name matches no `branch_flow` class | pinned SHA ≠ submodule commit in the index |
+| CI mode | `voohook version --check` | `voohook submodule --check` |
+| Extra | | `voohook submodule --push` — no dangling submodule commits reach the remote |
+
+Run both validators in one CI job: `voohook --check` — exit 0 only when both pass.
+
+## Quick start
+
+Requires Python 3.11+.
+
+```sh
+pip install git+https://github.com/AndrewZakh/voohook.git
+./scripts/install.sh   # installs .git/hooks/pre-commit and .git/hooks/pre-push
+```
+
+Then:
+
+```sh
+$ git checkout -b feature/login
+$ echo done >> app.py && git add app.py
+$ git commit -m "login form"
+voohook: feature/login [feature -> origin/main]: v1.2.3 -> v1.3.3 in env.yml
+voohook: libs/api-clients — unchanged, staying on 12351adf (as in master)
+```
+
+With the [pre-commit framework](https://pre-commit.com):
+
+```yaml
+repos:
+  - repo: https://github.com/AndrewZakh/voohook
+    rev: latest
+    hooks:
+      - id: voohook-version
+      - id: voohook-submodule
+```
+
+## Philosophy
+
+Four principles, inherited unchanged from the parent projects:
+
+1. **The version is a declared process, not commit-message archaeology.**
+   The bump kind comes from branch policy declared up front (`branch_flow`);
+   everyone sees the next version before the commit exists (`--dry-run`).
+2. **Semver-compliant by construction.** Regex-driven increments, the base
+   never regresses, pre-release decorations survive (`v1.2.3-rc1` → `v1.2.4-rc1`).
+3. **Pins and pointers travel together.** Switching a submodule is always two
+   changes in one commit: the submodule itself and the `env.yml` pin.
+4. **Defense in depth: hook + CI.** Local hooks are cheap prevention and can
+   be bypassed (`--no-verify`, server-side Merge button); `--check` is the
+   independent server-side watchdog that always is strict.
+
+## Configuration
+
+Everything lives in `env.yml` (submodule pins) and `version-hook.yml`
+(branch flow) — same files, same fields as the parent projects; existing
+configs work unchanged. Whether a unified `voohook.yml` appears later as an
+additive option is tracked as a task in [.jearless/tasks.yml](.jearless/tasks.yml) —
+no TODOs here, the hedgehog keeps the registry.
+
+```yaml
+# env.yml
+version: v1.3.3
+submodules:
+  - folder: libs/api-clients
+    commit_sha: "12351adf"
+    lookup_branch: master
+```
+
+```yaml
+# version-hook.yml — trunk-based default works with zero config
+branch_flow:
+  - name: main
+    regex: '^(master|main)$'
+    protected: true
+    policy: keep
+  - name: feature
+    regex: '^feat(ure)?'
+    target: main
+    policy: increment
+    bump: minor
+```
+
+Eyeball your branch lifecycle: `voohook version --graph` (Mermaid flowchart).
+
+## CI validator
+
+Ready-made jobs to copy into the target repository:
+
+- [ci/github-actions-version-check.example.yml](ci/github-actions-version-check.example.yml)
+- [ci/github-actions-submodule-check.example.yml](ci/github-actions-submodule-check.example.yml)
+- [ci/gitlab-ci-version-check.example.yml](ci/gitlab-ci-version-check.example.yml)
+- [ci/gitlab-ci-submodule-check.example.yml](ci/gitlab-ci-submodule-check.example.yml)
+
+Exit codes everywhere: `0` — fine (warnings allowed); `1` — blocked
+(the hook would rewrite / the pin diverged / unknown branch); `2` — config problems.
+
+## Migrating from the parent projects
+
+- `auto-version-hook` users: config files and `branch_flow` semantics are
+  unchanged — swap the installed command (`auto-version-hook …` → `voohook version …`)
+  and the pre-commit repo URL. The old repository stays archived and clonable,
+  so existing `rev: latest` hooks keep working until you switch.
+- `auto-submodule` users: `submodule-hook …` → `voohook submodule …`,
+  `--push` and `--check` unchanged.
+
+## Development
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e ".[dev]"
+pytest                  # throwaway git repos, real submodules, end to end
+./scripts/install-dev-hooks.sh
+./scripts/demo.sh       # live sandbox with two "developers"
+```
+
+The repository eats its own dog food: the version in [env.yml](env.yml) is
+bumped by `voohook version` itself. Tasks are tracked in
+[.jearless/tasks.yml](.jearless/tasks.yml).
+
+## License
+
+Licensed under the [MIT license](LICENSE).
