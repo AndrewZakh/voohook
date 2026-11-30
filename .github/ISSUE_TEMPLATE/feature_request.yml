@@ -1,0 +1,30 @@
+name: Feature request
+description: An idea for voohook
+title: "feat: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What workflow pain are you hitting? Concrete repo setup helps.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should voohook do? Sketch the config or the CLI if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Existing tools, scripts, or "do nothing" — and why they lose.
+  - type: markdown
+    attributes:
+      value: |
+        Keep in mind the project philosophy: the version is a **declared process**
+        (no commit-message archaeology), and `submodule` stays **read-only**.
+        Requests that break these principles need a very good story.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & discussions
+    url: https://github.com/AndrewZakh/voohook/discussions
+    about: Not a bug, not a feature request — ask here
+  - name: Security
+    url: https://github.com/AndrewZakh/voohook/security/advisories/new
+    about: Report vulnerabilities privately, never in a public issue
