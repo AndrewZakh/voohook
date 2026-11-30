@@ -7,13 +7,12 @@ task by task; the registry lives in .jearless/tasks.yml.
 
 import argparse
 import sys
+from typing import Optional, Sequence
 
-EXIT_OK = 0
-EXIT_BLOCKED = 1
-EXIT_CONFIG_ERROR = 2
+from .core.exitcodes import EXIT_CONFIG_ERROR
 
 
-def main() -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="voohook",
         description="Git hooks that keep your version and your submodule pins honest.",
@@ -26,10 +25,14 @@ def main() -> int:
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("version", help="branch-driven semver bump (pre-commit)")
     sub.add_parser("submodule", help="submodule pin enforcement (pre-commit / --push)")
-    args = parser.parse_args()
+    return parser
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    args = build_parser().parse_args(argv)
 
     if args.command is None and not args.check:
-        parser.print_help()
+        build_parser().print_help()
         return EXIT_CONFIG_ERROR
 
     print(
@@ -40,5 +43,5 @@ def main() -> int:
     return EXIT_CONFIG_ERROR
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     sys.exit(main())
