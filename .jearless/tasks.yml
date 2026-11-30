@@ -2,6 +2,17 @@
 # Status is never stored: available = here without a branch; in_progress = a branch
 # on origin; done = a merge commit in main.
 tasks:
+  bootstrap:
+    - id: 1
+      summary: 'community health files: CONTRIBUTING, CoC, SECURITY, PR and issue templates'
+      description: |
+        Everything GitHub's community profile likes to see, adapted to this
+        repo: contributing guide built around the jearless workflow and the
+        branch_flow naming, Contributor Covenant 2.1, a security policy whose
+        scope notes fit a git-hook tool, a PR template that enforces
+        "the version bump is the hook's job", and issue forms that ask for
+        the hook output and the branch name — 90% of diagnosis.
+      story_points: 3
   core:
     - id: 1
       summary: 'extract shared core: git ops, YAML config loading/validation, exit codes, skip_merges'
