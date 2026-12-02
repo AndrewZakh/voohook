@@ -1,0 +1,23 @@
+# Submodule pin validator for GitHub Actions.
+# Copy this workflow into .github/workflows/ of a repository that pins
+# submodule commits in env.yml (or add the step to your existing CI job).
+
+name: submodule-check
+
+on:
+  pull_request:
+  push:
+    branches: [main, master, dev, development, staging]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1   # the hook fetches the lookup branches itself
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet voohook
+      - run: voohook submodule --check

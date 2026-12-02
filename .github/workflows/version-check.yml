@@ -1,0 +1,28 @@
+# voohook validates itself: the server-side half of the defense in depth.
+# Local hooks are cheap prevention and can be bypassed (--no-verify, the
+# server-side Merge button); these checks are the independent watchdog.
+# On pull_request HEAD is a detached merge ref, so the version domain gets
+# the branch name from the runner variables.
+
+name: version-check
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1   # the hook fetches the target branches itself
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet .
+      - name: version domain
+        run: voohook version --check --branch "${{ github.head_ref || github.ref_name }}"
+      - name: submodule domain
+        run: voohook submodule --check
