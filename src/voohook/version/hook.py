@@ -188,7 +188,7 @@ def run_hook(
     where = f"[{cls.name} -> {cfg.git.remote}/{target_branch}]" if target_branch else f"[{cls.name}]"
     if new_version is not None:
         log.info(
-            "%sauto-version-hook: %s %s: %s -> %s in %s",
+            "%svoohook: %s %s: %s -> %s in %s",
             "[dry-run] " if dry_run else "",
             branch,
             where,
@@ -198,7 +198,7 @@ def run_hook(
         )
     if mirrored:
         log.info(
-            "%sauto-version-hook: mirrored %s into %s",
+            "%svoohook: mirrored %s into %s",
             "[dry-run] " if dry_run else "",
             reference,
             ", ".join(mirrored),
