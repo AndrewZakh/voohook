@@ -123,3 +123,7 @@ tasks:
         clones, so existing pre-commit `rev: latest` users keep working.
         Not before voohook reaches 1.0.0.
       story_points: 1
+    - id: 3
+      summary: release-tag idempotency — no-change merges stay green, the 
+        release and the latest tag always converge
+      story_points: 2
