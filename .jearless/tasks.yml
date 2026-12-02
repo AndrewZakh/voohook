@@ -90,6 +90,10 @@ tasks:
         parents' histories linked; both parent BACKLOGs merge into one;
         docs/branch-flow-design.md comes over from auto-version-hook.
       story_points: 2
+    - id: 2
+      summary: canonical simplified owl logo (assets/logo.svg) + README 
+        wiring, absorbs ad-hoc PR 13
+      story_points: 1
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
