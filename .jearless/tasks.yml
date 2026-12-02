@@ -82,6 +82,10 @@ tasks:
         Four example jobs (GitHub Actions + GitLab for both validators) under ci/,
         and this repo's own workflows: lint+tests, self version-check, release-tag.
       story_points: 2
+    - id: 3
+      summary: port demo.sh — the disposable two-developer sandbox from 
+        auto-submodule, adapted to the voohook umbrella
+      story_points: 2
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
