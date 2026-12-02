@@ -9,16 +9,33 @@
    sodipodi:docname="logo.svg"
    inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
    height="323.94141"
+   xml:space="preserve"
    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
    xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
    xmlns="http://www.w3.org/2000/svg"
    xmlns:svg="http://www.w3.org/2000/svg"
    xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
    xmlns:cc="http://creativecommons.org/ns#"
-   xmlns:dc="http://purl.org/dc/elements/1.1/">
-  <defs
-     id="defs16" />
-  <sodipodi:namedview
+   xmlns:dc="http://purl.org/dc/elements/1.1/"><defs
+     id="defs16"><linearGradient
+       id="linearGradient13"
+       inkscape:collect="always"><stop
+         style="stop-color:#a0a9bc;stop-opacity:1;"
+         offset="0"
+         id="stop13" /><stop
+         style="stop-color:#a0a9bc;stop-opacity:0;"
+         offset="1"
+         id="stop14" /></linearGradient><linearGradient
+       inkscape:collect="always"
+       xlink:href="#linearGradient13"
+       id="linearGradient14"
+       x1="328.09754"
+       y1="243.00447"
+       x2="509.11038"
+       y2="243.00447"
+       gradientUnits="userSpaceOnUse"
+       gradientTransform="matrix(0.64110656,0,0,0.63051964,-98.309339,203.05426)" /></defs><sodipodi:namedview
      id="namedview16"
      pagecolor="#ffffff"
      bordercolor="#000000"
@@ -27,173 +44,76 @@
      inkscape:pageopacity="0.0"
      inkscape:pagecheckerboard="true"
      inkscape:deskcolor="#d1d1d1"
-     inkscape:zoom="1.4142136"
-     inkscape:cx="168.29141"
-     inkscape:cy="196.22213"
+     inkscape:zoom="0.7071068"
+     inkscape:cx="596.79811"
+     inkscape:cy="415.77878"
      inkscape:window-width="1920"
-     inkscape:window-height="1022"
+     inkscape:window-height="931"
      inkscape:window-x="0"
      inkscape:window-y="30"
      inkscape:window-maximized="1"
-     inkscape:current-layer="g19" />
-  <title
-     id="voohook-logo-title">voohook: the owl that keeps your versions and pins honest</title>
-  <!-- night tile -->
-  <!-- feature branch merging into main -->
-  <!-- main line -->
-  <!-- release: bumped tip + tag -->
-  <!-- the owl, watching the release -->
-  <g
+     inkscape:current-layer="g19"
+     showguides="false" /><title
+     id="voohook-logo-title">voohook: the owl that keeps your versions and pins honest</title><!-- night tile --><!-- feature branch merging into main --><!-- main line --><!-- release: bumped tip + tag --><!-- the owl, watching the release --><g
      id="g17"
-     transform="matrix(1.591579,0,0,1.591579,-184.95232,-206.34521)">
-    <g
+     transform="matrix(1.591579,0,0,1.591579,-184.95232,-206.34521)"><g
        id="g19"
-       transform="matrix(1.5628687,0,0,1.5891105,-14.093979,-242.92727)">
-      <path
-         d="m 114.76224,247.63759 21.53527,-56.54697 32.30291,40.39069 z"
-         fill="#f2e9de"
-         id="path4"
-         style="fill:#9fa8bb;fill-opacity:1;stroke-width:1.34616" />
-      <path
-         d="m 114.14241,248.99851 21.99561,-57.813 22.69811,42.56105 z"
-         fill="#f2e9de"
-         id="path4-0"
-         style="fill:#162134;fill-opacity:1;stroke-width:1.21638"
-         sodipodi:nodetypes="cccc" />
-      <path
-         d="m 172.74183,231.48131 32.30291,-40.39069 21.53527,56.54697 z"
-         fill="#f2e9de"
-         id="path5"
-         style="fill:#a0a9bc;fill-opacity:1;stroke-width:1.34616" />
-      <path
-         d="m 227.49712,248.4154 -21.9956,-57.81299 -22.69811,42.56104 z"
-         fill="#f2e9de"
-         id="path4-0-4"
-         style="fill:#162134;fill-opacity:1;stroke-width:1.21638"
-         sodipodi:nodetypes="cccc" />
-      <ellipse
-         cx="170.67111"
-         cy="304.80594"
-         rx="75.373451"
-         ry="86.166801"
-         fill="#f2e9de"
-         id="ellipse5"
-         style="fill:#152034;fill-opacity:1;stroke-width:1.34616" />
-      <ellipse
-         cx="141.06012"
-         cy="272.49341"
-         fill="#fca311"
-         id="circle13"
-         rx="32.30291"
-         ry="32.31255"
-         style="stroke-width:1.34616" />
-      <ellipse
-         cx="200.28212"
-         cy="272.49341"
-         fill="#fca311"
-         id="circle14"
-         rx="32.30291"
-         ry="32.31255"
-         style="stroke-width:1.34616" />
-      <ellipse
-         cx="203.50383"
-         cy="273.17474"
-         fill="#fca311"
-         id="circle14-7"
-         style="fill:#ffffff;stroke-width:1.10107"
-         rx="26.421757"
-         ry="26.429644" />
-      <ellipse
-         cx="144.0103"
-         cy="271.89728"
-         fill="#fca311"
-         id="circle14-7-7"
-         style="fill:#ffffff;stroke-width:1.10107"
-         rx="26.421757"
-         ry="26.429644" />
-      <ellipse
-         cx="153.17371"
-         cy="275.18613"
-         fill="#0f1728"
-         id="circle15"
-         rx="13.459545"
-         ry="13.463563"
-         style="stroke-width:1.34616" />
-      <ellipse
-         cx="212.39571"
-         cy="275.18613"
-         fill="#0f1728"
-         id="circle16"
-         rx="13.459545"
-         ry="13.463563"
-         style="stroke-width:1.34616" />
-      <path
-         d="m 153.20799,299.83131 h 37.68673 l -18.84336,28.27348 z"
-         fill="#fca311"
-         id="path16"
-         style="stroke-width:1.34616" />
-      <ellipse
-         style="fill:#9ea8bb;fill-opacity:1;stroke:none;stroke-width:0.680428;stroke-opacity:1"
-         id="path8"
-         cx="168.98994"
-         cy="350.75107"
-         rx="48.098904"
-         ry="33.816154" />
-      <path
-         d="m 152.59877,298.98387 21.95702,18.04387 17.20046,-18.04387 -19.57874,28.9065 z"
-         fill="#fca311"
-         id="path16-9"
-         sodipodi:nodetypes="ccccc"
-         style="fill:#b26b00;fill-opacity:1;stroke-width:1.38746" />
-      <ellipse
-         style="fill:#152033;fill-opacity:1;stroke-width:0.536696"
-         id="path19"
-         cx="240.32585"
-         cy="344.1886"
-         rx="15.851617"
-         ry="62.14222" />
-      <ellipse
-         style="fill:#152033;fill-opacity:1;stroke-width:0.536696"
-         id="path19-3"
-         cx="100.19476"
-         cy="344.15118"
-         rx="15.851617"
-         ry="62.14222" />
-      <ellipse
-         style="fill:#152033;fill-opacity:1;stroke:none;stroke-width:0.915962"
-         id="path6"
-         cx="149.91469"
-         cy="396.24423"
-         rx="19.49968"
-         ry="9.463809" />
-      <ellipse
-         style="fill:#152033;fill-opacity:1;stroke:none;stroke-width:0.915962"
-         id="path6-1"
-         cx="193.50018"
-         cy="396.18826"
-         rx="19.49968"
-         ry="9.463809" />
-      <ellipse
-         style="fill:#152033;fill-opacity:1;stroke:none;stroke-width:0.915962"
-         id="path7"
-         cx="140.03484"
-         cy="397.0116"
-         rx="3.8999362"
-         ry="0.51155722" />
-      <path
-         style="fill:#a0a9bc;fill-opacity:1;stroke:none;stroke-width:0.680428;stroke-opacity:1"
-         d="m 147.49416,225.54126 c 0,0 33.24472,-7.52219 49.17262,1.07468 15.9279,8.59687 33.55829,22.14881 9.28816,8.59744 -24.27013,-13.55137 -58.46078,-9.67212 -58.46078,-9.67212 z"
-         id="path9"
-         sodipodi:nodetypes="czzc" />
-    </g>
-  </g>
-  <metadata
-     id="metadata28">
-    <rdf:RDF>
-      <cc:Work
-         rdf:about="">
-        <dc:title>voohook: the owl that keeps your versions and pins honest</dc:title>
-      </cc:Work>
-    </rdf:RDF>
-  </metadata>
-</svg>
+       transform="matrix(1.5628687,0,0,1.5891105,-14.093979,-242.92727)"><ellipse
+         style="fill:#9ea8bb;fill-opacity:1;stroke-width:0.681321"
+         id="path2"
+         cx="166.78825"
+         cy="350.28058"
+         rx="66.995636"
+         ry="53.909428" /><g
+         id="g3"
+         transform="matrix(0.93439866,0,0,0.93439866,-176.21281,26.265963)"><ellipse
+           style="fill:#fca311;fill-opacity:1;stroke-width:0.680428"
+           id="path3"
+           cx="345.8125"
+           cy="259.71527"
+           rx="43.568413"
+           ry="40.824585" /><ellipse
+           style="fill:#fca311;fill-opacity:1;stroke-width:0.680428"
+           id="path3-3"
+           cx="400.01572"
+           cy="257.69092"
+           rx="43.568413"
+           ry="40.824585" /><path
+           style="fill:#fca311;fill-opacity:1;stroke-width:0.680428"
+           d="m 363.79403,290.35505 18.436,19.56299 11.15863,-20.51728 z"
+           id="path10" /></g><ellipse
+         style="fill:#ffffff;fill-opacity:1;stroke-width:0.619762"
+         id="path11"
+         cx="209.65114"
+         cy="265.19821"
+         rx="23.346535"
+         ry="25.270725" /><ellipse
+         style="fill:#ffffff;fill-opacity:1;stroke-width:0.600203"
+         id="path11-7"
+         cx="149.45428"
+         cy="267.05328"
+         rx="23.119869"
+         ry="23.933189" /><path
+         style="fill:#152033;fill-opacity:1;stroke-width:1.59856"
+         d="m 118.99641,404.66153 c -1.9991,-1.96611 -1.73129,-3.92351 1.56588,-11.44512 2.58663,-5.90068 2.87749,-6.2876 4.71696,-6.27458 2.26508,0.016 18.45208,9.69196 20.52966,12.2718 1.00088,1.24284 1.51623,1.50543 4.28674,2.18406 l 3.14908,0.77138 -3.11401,0.0364 -3.114,0.0364 -0.63841,1.32315 c -1.13688,2.35621 -1.46022,2.41029 -14.41106,2.41029 h -11.63503 z m 70.83606,0.75255 c -0.54672,-0.2922 -1.28075,-1.1255 -1.63117,-1.85178 -0.61751,-1.27981 -0.70386,-1.3211 -2.80212,-1.33994 l -2.16496,-0.0195 2.41653,-0.88257 c 1.32909,-0.4854 2.95193,-1.38759 3.60634,-2.00488 0.65438,-0.6173 3.06888,-2.16653 5.36555,-3.44274 20.81744,-11.56792 27.91545,-20.1149 33.04636,-39.79236 6.05423,-23.21841 -10.31915,-45.32068 -34.71331,-46.85915 l -2.04518,-0.129 -5.07247,6.1602 c -5.66351,6.87795 -5.84685,6.98944 -8.17664,4.97194 -6.08314,-5.26777 -8.73824,-7.61529 -10.6297,-9.39836 l -2.15681,-2.03321 -3.53739,0.21392 c -30.14579,1.82299 -50.11645,27.68719 -50.08137,64.86087 0.0201,21.39079 -2.19379,23.07289 -11.628069,8.83463 -17.544484,-26.47816 -18.02284,-61.04762 -1.176884,-85.05052 0.677429,-0.96524 0.672916,-1.03074 -0.205904,-2.98677 -6.913541,-15.38762 -5.012694,-33.19562 5.277767,-49.44452 1.33864,-2.11375 2.1754,-4.28258 4.17717,-10.82701 11.64959,-38.08616 13.73501,-42.85702 17.4968,-40.02782 1.78771,1.34451 10.87379,9.03283 17.85894,15.11156 l 6.51424,5.66893 2.02706,-0.54194 c 9.41795,-2.5179 21.336,-2.94446 30.32261,-1.08527 l 2.7835,0.57585 3.61193,-3.83617 c 20.85454,-22.14935 20.50038,-22.04039 25.81836,-7.94299 3.45793,9.16659 11.0479,30.24097 11.0479,30.6757 0,0.13283 1.58873,1.85339 3.5305,3.8235 14.16354,14.37012 17.97567,35.87116 9.71878,54.8156 l -0.73514,1.6867 1.85543,2.84744 c 22.98268,35.27014 13.26109,78.31055 -22.19436,98.2611 -1.12484,0.63295 -2.04517,1.18631 -2.04517,1.2297 0,0.0433 0.34165,1.03487 0.75923,2.20333 1.3174,3.68638 0.77842,6.38847 -1.50603,7.5503 -1.59053,0.80892 -23.22005,0.81344 -24.73232,0.005 z m -8.5063,-94.45514 c 3.54189,-6.56136 9.06047,-16.4868 9.31171,-16.74755 0.16976,-0.1762 1.72239,0.2158 3.45028,0.87115 27.11457,10.28382 52.23486,-18.63129 38.8896,-44.76447 -12.04007,-23.57735 -43.21276,-23.74422 -55.45308,-0.29686 -1.82062,3.48757 -1.45176,3.5181 -3.95682,-0.32757 -14.17391,-21.75925 -45.91644,-21.11159 -59.3104,1.21012 -19.318931,32.19597 15.90237,64.19138 48.08939,43.68491 3.21389,-2.04758 2.08103,-3.00553 10.07735,8.52157 7.26062,10.46656 7.41525,10.60288 8.90197,7.8487 z m -23.83262,-30.76735 c -5.30695,-2.10661 -8.67214,-7.78373 -8.11187,-13.68471 1.17272,-12.35093 15.15722,-16.47142 20.37248,-6.00267 5.45092,10.94178 -2.4266,23.59106 -12.26061,19.68738 z m 59.69681,-2.01757 c -7.48153,-2.06253 -11.26417,-11.67944 -7.49447,-19.05381 3.58611,-7.01525 13.26861,-8.93397 17.50678,-3.46922 7.81121,10.07192 0.93466,25.54092 -10.01231,22.52303 z"
+         id="path1"
+         sodipodi:nodetypes="ssssscccsscscsscssssscssscssssssssscsscssssscsssssccssssssssssssssssss" /><path
+         style="fill:#fcc25d;fill-opacity:1;stroke-width:0.635791"
+         d="m 178.22244,290.88566 1.35999,17.38795 9.51994,-16.49626 -11.33327,-10.70027 z"
+         id="path12" /><path
+         style="fill:#c27400;fill-opacity:1;stroke-width:0.635791"
+         d="m 178.63347,290.95343 0.79319,17.42185 -11.48298,-15.23966 9.93082,-11.9725 z"
+         id="path12-3" /><path
+         style="fill:#ffffff;fill-opacity:1;stroke-width:0.635791"
+         d="m 175.63284,239.51842 c 7.74019,1.0826 16.59626,-5.47409 25.3692,-7.72806 6.62416,-1.52714 13.36771,-2.43538 20.08595,-3.41718 1.84637,-0.67718 -1.28691,-1.54526 -2.03654,-1.70882 -7.01327,-1.66496 -14.26861,-2.20863 -21.46411,-2.05343 -19.1496,0.86042 -29.57382,11.38926 -21.9545,14.90749 z"
+         id="path15"
+         sodipodi:nodetypes="cccccc" /><path
+         style="fill:#ffffff;fill-opacity:1;stroke-width:0.635791"
+         d="m 168.60674,232.16199 c -7.74019,1.08259 -16.59626,-5.47409 -25.3692,-7.72807 -6.62416,-1.52713 -13.36771,-2.43538 -20.08595,-3.41718 -1.84637,-0.67718 1.28691,-1.54526 2.03654,-1.70882 7.01327,-1.66495 14.26861,-2.20863 21.46411,-2.05343 19.1496,0.86042 29.57382,11.38926 21.9545,14.9075 z"
+         id="path15-2"
+         sodipodi:nodetypes="cccccc" /><path
+         style="fill:url(#linearGradient14);stroke-width:0.899142"
+         d="m 153.25117,402.06354 c -2.51427,-0.92532 -6.60798,-3.12137 -9.09713,-4.88012 -6.96197,-4.91909 -16.93495,-10.44114 -18.85697,-10.44114 -0.95027,0 -2.20039,0.63568 -2.77804,1.41263 -0.9158,1.23173 -1.65424,0.8786 -5.76659,-2.75771 l -4.7163,-4.17032 0.012,-9.0572 c 0.0448,-34.11783 19.01712,-59.2946 47.13449,-62.5489 l 4.98664,-0.57716 7.18794,6.33749 c 3.95337,3.48563 7.80196,6.2212 8.55242,6.07906 0.75046,-0.14214 3.61908,-2.86632 6.37471,-6.05374 4.82305,-5.57879 5.14711,-5.78333 8.67415,-5.47509 2.01515,0.17611 5.90791,1.13806 8.65055,2.13766 19.40167,7.07124 28.54212,25.72919 22.7597,46.45823 -4.2873,15.36924 -11.99466,24.83724 -28.41231,34.90272 -15.11262,9.26534 -15.90078,9.53787 -28.78073,9.95143 -9.52669,0.30591 -12.08846,0.0939 -15.92445,-1.31784 z"
+         id="path13" /></g></g><metadata
+     id="metadata28"><rdf:RDF><cc:Work
+         rdf:about=""><dc:title>voohook: the owl that keeps your versions and pins honest</dc:title></cc:Work></rdf:RDF></metadata></svg>
