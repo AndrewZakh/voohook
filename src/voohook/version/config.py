@@ -16,6 +16,7 @@ from typing import List, Optional
 import yaml
 
 from ..core.config import (
+    UNIFIED_CONFIG,
     ConfigError,
     find_config,
     load_section,
@@ -38,7 +39,15 @@ from .yamlpath import PathError, parse_path
 log = logging.getLogger("voohook")
 
 CONFIG_ENV_VAR = "AUTO_VERSION_HOOK_CONFIG"
-CONFIG_CANDIDATES = ("version-hook.yml", "version-hook.yaml", ".version-hook.yml", ".version-hook.yaml")
+# The legacy names keep winning; voohook.yml is the additive last candidate
+# before the built-in defaults — existing repositories see no change.
+CONFIG_CANDIDATES = (
+    "version-hook.yml",
+    "version-hook.yaml",
+    ".version-hook.yml",
+    ".version-hook.yaml",
+    UNIFIED_CONFIG,
+)
 DESIGN_DOC = "docs/branch-flow-design.md"
 _LEGACY_TOP_LEVEL = ("bump",)
 _LEGACY_MESSAGE = (
@@ -134,13 +143,36 @@ def load_config(explicit: Optional[str], repo_root: Path) -> AppConfig:
     if legacy:
         raise ConfigError(f"{path}: " + _LEGACY_MESSAGE.format(options=", ".join(legacy)))
 
+    version_raw = raw.get("version")
+    if isinstance(version_raw, str):
+        # The unified form: a plain string means the master version lives in
+        # this very file (a mapping stays the section form — file/key/regex —
+        # with the master wherever it points, env.yml by default).
+        if not version_raw.strip():
+            raise ConfigError(f"{path}: version must not be an empty string")
+        try:
+            cfg.version.file = path.resolve().relative_to(repo_root).as_posix()
+        except ValueError:  # an explicit --config outside the repository
+            cfg.version.file = path.name
+        raw.pop("version")
+
     load_section(cfg.version, "version", raw, str(path))
     load_section(cfg.git, "git", raw, str(path))
     load_section(cfg.hooks, "hooks", raw, str(path))
     _load_flow(cfg, raw, path)
     _load_version_files(cfg, raw, path)
 
-    unknown = set(raw) - {"version", "git", "branch_flow", "hooks", "version_files"}
+    # submodules/submodule_hook belong to the submodule domain; in a unified
+    # voohook.yml they sit next to ours and are none of our business
+    unknown = set(raw) - {
+        "version",
+        "git",
+        "branch_flow",
+        "hooks",
+        "version_files",
+        "submodules",
+        "submodule_hook",
+    }
     if unknown:
         raise ConfigError(f"{path}: unknown section(s): {', '.join(sorted(unknown))}")
 

@@ -97,9 +97,8 @@ Four principles, inherited unchanged from the parent projects:
 
 Everything lives in `env.yml` (submodule pins) and `version-hook.yml`
 (branch flow) — same files, same fields as the parent projects; existing
-configs work unchanged. Whether a unified `voohook.yml` appears later as an
-additive option is tracked as a task in [.jearless/tasks.yml](.jearless/tasks.yml) —
-no TODOs here, the hedgehog keeps the registry.
+configs work unchanged. Or put the whole setup in one unified
+`voohook.yml` — a plain-string `version:` makes that file the master:
 
 ```yaml
 # env.yml
@@ -123,6 +122,29 @@ branch_flow:
     policy: increment
     bump: minor
 ```
+
+```yaml
+# voohook.yml — the unified form: one file, both domains
+version: v1.3.3        # a string: the master version lives right here
+branch_flow:           #   (a mapping keeps the section form — file/key/regex)
+  - name: main
+    regex: '^(master|main)$'
+    protected: true
+    policy: keep
+  - name: feature
+    regex: '^feat(ure)?'
+    target: main
+    policy: increment
+    bump: minor
+submodules:
+  - folder: libs/api-clients
+    commit_sha: "12351adf"
+    lookup_branch: master
+```
+
+`voohook.yml` is strictly additive: the legacy `version-hook.*` names win
+over it for the version domain, and `env.yml` wins over it for pins —
+adopting the unified file never changes an existing repository's behavior.
 
 Eyeball your branch lifecycle: `voohook version --graph` (Mermaid flowchart).
 

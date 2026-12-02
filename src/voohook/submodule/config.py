@@ -16,13 +16,16 @@ from typing import List, Optional
 
 import yaml
 
-from ..core.config import ConfigError, validate_on_error
+from ..core.config import UNIFIED_CONFIG, ConfigError, validate_on_error
 from ..core.config import find_config as find_config_core
 
 log = logging.getLogger("voohook")
 
 CONFIG_ENV_VAR = "SUBMODULE_HOOK_CONFIG"
 DEFAULT_CONFIG = "env.yml"
+# env.yml keeps winning when both exist: a voohook.yml adopted for the
+# version domain must not silence existing pins
+CANDIDATES = (DEFAULT_CONFIG, UNIFIED_CONFIG)
 
 _ENTRY_KEYS = {"folder", "commit_sha", "lookup_branch"}
 _SETTING_KEYS = {"remote", "fetch", "on_error", "skip_merges"}
@@ -54,9 +57,9 @@ class AppConfig:
 
 
 def find_config(explicit: Optional[str], repo_root: Path) -> Optional[Path]:
-    """Locate env.yml: --config flag, then $SUBMODULE_HOOK_CONFIG, then the
-    default name in the repository root. None means "nothing pinned"."""
-    return find_config_core(explicit, CONFIG_ENV_VAR, (DEFAULT_CONFIG,), repo_root)
+    """Locate the pins: --config flag, then $SUBMODULE_HOOK_CONFIG, then
+    env.yml, then the unified voohook.yml. None means "nothing pinned"."""
+    return find_config_core(explicit, CONFIG_ENV_VAR, CANDIDATES, repo_root)
 
 
 def load_config(explicit: Optional[str], repo_root: Path) -> Optional[AppConfig]:
