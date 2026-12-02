@@ -1,0 +1,15 @@
+- id: voohook
+  name: voohook (version bump + submodule pins)
+  description: Branch-driven semver bump and submodule pin enforcement before each commit.
+  entry: voohook pre-commit
+  language: python
+  always_run: true
+  pass_filenames: false
+- id: voohook-push
+  name: voohook pre-push (no dangling submodule commits)
+  description: Blocks pushes that reference submodule commits missing from the submodules' remotes.
+  entry: voohook pre-push
+  language: python
+  stages: [pre-push]
+  always_run: true
+  pass_filenames: false
