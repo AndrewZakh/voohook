@@ -41,6 +41,13 @@ one config file, one install script, one set of exit codes.
 
 Run both validators in one CI job: `voohook --check` — exit 0 only when both pass.
 
+The install target is the umbrella: `.git/hooks/pre-commit` runs
+`exec voohook pre-commit "$@"`, `.git/hooks/pre-push` runs
+`exec voohook pre-push "$@"` — and the scripts never need rewriting: domains
+run in a fixed order (version writes first, submodule verdicts see the final
+index), the first nonzero exit wins, and a domain that is not ported yet
+reports and skips.
+
 ## Quick start
 
 Requires Python 3.11+.
