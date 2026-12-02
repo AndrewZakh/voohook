@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "voohook"
-version = "0.5.0"
+version = "0.6.0"
 description = "Git hooks that keep your version and your submodule pins honest"
 readme = "README.md"
 requires-python = ">=3.11"

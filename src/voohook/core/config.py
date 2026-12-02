@@ -22,6 +22,11 @@ class ConfigError(ValueError):
 
 VALID_ON_ERROR = ("fail", "warn")
 
+# The unified config name: one file that may carry both domains' sections
+# (the version domain reads it as its last candidate before the built-in
+# defaults, the submodule domain as its fallback after env.yml).
+UNIFIED_CONFIG = "voohook.yml"
+
 
 def find_config(
     explicit: Optional[str],
