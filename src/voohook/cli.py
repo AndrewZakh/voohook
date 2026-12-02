@@ -11,9 +11,11 @@ import argparse
 import sys
 from typing import Callable, Optional, Sequence
 
-from . import submodule
 from .core.exitcodes import EXIT_CONFIG_ERROR, EXIT_OK
 from .core.output import configure_logging
+from .submodule import cli as submodule_cli
+from .submodule import pre_commit as submodule_pre_commit
+from .submodule import pre_push as submodule_pre_push
 from .version import cli as version_cli
 from .version import pre_commit as version_pre_commit
 
@@ -35,13 +37,18 @@ def build_parser() -> argparse.ArgumentParser:
         "version", help="branch-driven semver bump (pre-commit)"
     )
     version_cli.add_arguments(version_parser)
-    sub.add_parser("submodule", help="submodule pin enforcement (pre-commit / --push)")
+    submodule_parser = sub.add_parser(
+        "submodule", help="submodule pin enforcement (pre-commit / --push)"
+    )
+    submodule_cli.add_arguments(submodule_parser)
     sub.add_parser(
         "pre-commit", help="the pre-commit hook: version bump, then submodule verdicts"
     )
-    sub.add_parser(
+    pre_push_parser = sub.add_parser(
         "pre-push", help="the pre-push hook: no dangling submodule commits reach the remote"
     )
+    # git passes the destination remote name and URL; accepted, not used
+    pre_push_parser.add_argument("push_remote", nargs="*", help=argparse.SUPPRESS)
     return parser
 
 
@@ -60,12 +67,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if args.command == "version":
         return version_cli.run(args)
+    if args.command == "submodule":
+        return submodule_cli.run(args)
     if args.command == "pre-commit":
         # version first: it writes (bump + git add) — the read-only submodule
         # verdicts must see the index exactly as this commit will carry it
-        return _first_nonzero([version_pre_commit, submodule.pre_commit])
+        return _first_nonzero([version_pre_commit, submodule_pre_commit])
     if args.command == "pre-push":
-        return _first_nonzero([submodule.pre_push])
+        return _first_nonzero([submodule_pre_push])
 
     if args.command is None and not args.check:
         build_parser().print_help()

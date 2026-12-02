@@ -36,7 +36,8 @@ def test_pre_commit_umbrella_outside_a_repo(tmp_path, monkeypatch) -> None:
 
 def test_pre_push_umbrella_outside_a_repo(tmp_path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
-    assert main(["pre-push"]) == EXIT_OK  # submodule stage: not ported, skipped
+    # the submodule stage is real now: outside a repo it fails with exit 2
+    assert main(["pre-push"]) == EXIT_CONFIG_ERROR
 
 
 def test_bare_invocation_prints_help_and_exits_2(capsys) -> None:
@@ -50,6 +51,6 @@ def test_version_subcommand_is_implemented(tmp_path) -> None:
     assert main(["version", "--repo", str(tmp_path / "nowhere")]) == EXIT_CONFIG_ERROR
 
 
-def test_submodule_subcommand_still_reports_not_implemented(capsys) -> None:
-    assert main(["submodule"]) == EXIT_CONFIG_ERROR
-    assert "not implemented" in capsys.readouterr().err
+def test_submodule_subcommand_is_implemented(tmp_path) -> None:
+    # submodule/1 landed: outside a git repository — exit 2, not "not implemented"
+    assert main(["submodule", "--repo", str(tmp_path / "nowhere")]) == EXIT_CONFIG_ERROR
