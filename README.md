@@ -159,7 +159,8 @@ pytest                  # throwaway git repos, real submodules, end to end
 
 The repository eats its own dog food: the version in [env.yml](env.yml) is
 bumped by `voohook version` itself. Tasks are tracked in
-[.jearless/tasks.yml](.jearless/tasks.yml).
+[.jearless/tasks.yml](.jearless/tasks.yml); how work is organized —
+branches, cards, releases — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
