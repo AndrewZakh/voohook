@@ -14,6 +14,10 @@ tasks:
         "the version bump is the hook's job", and issue forms that ask for
         the hook output and the branch name — 90% of diagnosis.
       story_points: 3
+    - id: 2
+      summary: 'PR dashboard: sticky sprint charts comment (gantt/burndown or
+        timeline + quoted board) on every PR, the jearless tooling/14 pattern'
+      story_points: 2
   core:
     - id: 1
       summary: 'extract shared core: git ops, YAML config loading/validation,
