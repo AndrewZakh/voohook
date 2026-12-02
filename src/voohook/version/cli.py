@@ -12,6 +12,7 @@ import json
 import logging
 import sys
 from pathlib import Path
+from typing import Optional
 
 from ..core import git as gittools
 from ..core.exitcodes import EXIT_BLOCKED, EXIT_CONFIG_ERROR, EXIT_OK
@@ -95,6 +96,21 @@ def run(args: argparse.Namespace) -> int:
     if args.check:
         return _check_result(result, cfg)
     return EXIT_OK
+
+
+def check_flow(root: Path, config: Optional[str] = None) -> int:
+    """The version check without argparse: for the combined `voohook --check`."""
+    try:
+        cfg = load_config(config, repo_root=root)
+    except ConfigError as exc:
+        print(prefixed("voohook", str(exc)), file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    try:
+        result = run_hook(cfg, repo=root, dry_run=True)
+    except (HookError, gittools.GitError, VersionError, VersionFileError) as exc:
+        print(prefixed("voohook", str(exc)), file=sys.stderr)
+        return EXIT_BLOCKED
+    return _check_result(result, cfg)
 
 
 def _check_result(result, cfg: AppConfig) -> int:

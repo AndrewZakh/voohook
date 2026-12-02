@@ -3,19 +3,23 @@ the umbrella entries `voohook pre-commit` / `voohook pre-push`,
 and the combined CI validator `voohook --check`.
 
 The umbrella is the install target: `.git/hooks/pre-commit` runs
-`exec voohook pre-commit "$@"` and never needs rewriting — domains that are
-not ported yet report and skip (task registry: .jearless/tasks.yml).
+`exec voohook pre-commit "$@"`, `.git/hooks/pre-push` runs
+`exec voohook pre-push "$@"` — both scripts never need rewriting.
 """
 
 import argparse
 import sys
+from pathlib import Path
 from typing import Callable, Optional, Sequence
 
+from .core import git as core_git
 from .core.exitcodes import EXIT_CONFIG_ERROR, EXIT_OK
-from .core.output import configure_logging
+from .core.output import configure_logging, prefixed
 from .submodule import cli as submodule_cli
 from .submodule import pre_commit as submodule_pre_commit
 from .submodule import pre_push as submodule_pre_push
+from .submodule.config import ConfigError as SubmoduleConfigError
+from .submodule.config import load_config as load_submodule_config
 from .version import cli as version_cli
 from .version import pre_commit as version_pre_commit
 
@@ -29,6 +33,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--check",
         action="store_true",
         help="CI validator: run both checks, exit 0 only when both pass",
+    )
+    parser.add_argument(
+        "--repo", default=".", help="path inside the target repository (used by --check)"
     )
     parser.add_argument("-v", "--verbose", action="count", default=0, help="debug output")
     parser.add_argument("-q", "--quiet", action="store_true", help="warnings only")
@@ -80,11 +87,34 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         build_parser().print_help()
         return EXIT_CONFIG_ERROR
 
-    print(
-        "voohook: not implemented yet — migration in progress, see .jearless/tasks.yml",
-        file=sys.stderr,
+    return _combined_check(Path(args.repo))
+
+
+def _combined_check(repo: Path) -> int:
+    """`voohook --check`: the version check, then the submodule check —
+    exit 0 only when both pass (the first failure wins, like the umbrella)."""
+    try:
+        root = core_git.repo_root(repo.resolve())
+    except core_git.GitError as exc:
+        print(prefixed("voohook", str(exc)), file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+
+    code = version_cli.check_flow(root)
+    if code != EXIT_OK:
+        return code
+
+    try:
+        sub_cfg = load_submodule_config(None, repo_root=root)
+    except (SubmoduleConfigError, core_git.GitError) as exc:
+        print(prefixed("voohook", str(exc)), file=sys.stderr)
+        return EXIT_CONFIG_ERROR
+    if sub_cfg is None:
+        return EXIT_OK  # nothing pinned: the submodule check passes quietly
+    from .submodule.hook import Reporter
+
+    return submodule_cli.pre_commit_flow(
+        sub_cfg, repo=root, reporter=Reporter(quiet=True), check=True
     )
-    return EXIT_CONFIG_ERROR
 
 
 if __name__ == "__main__":  # pragma: no cover
