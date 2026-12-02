@@ -7,10 +7,9 @@
 
 **Git hooks that keep your version and your submodule pins honest.**
 
-> Work in progress: voohook is being assembled from
-> [auto-version-hook](https://github.com/AndrewZakh/auto-version-hook) and
-> [auto-submodule](https://github.com/AndrewZakh/auto-submodule).
-> The migration registry lives in [.jearless/tasks.yml](.jearless/tasks.yml).
+> Assembled, released, and self-hosted: the pipeline that versions, tags and
+> publishes voohook is voohook itself. The remaining polish is tracked in
+> [.jearless/tasks.yml](.jearless/tasks.yml).
 
 voohook is a pair of Python git hooks (pre-commit + pre-push) with a shared
 CI validator, built around one idea: `env.yml` at the repository root is the
