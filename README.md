@@ -1,6 +1,6 @@
 # voohook
 
-![OWL-THAT-WATCHES](./assets/logo-dark.svg)
+![OWL-THAT-WATCHES](./assets/logo.svg)
 
 <!-- badges: release (dynamic from env.yml), CI -->
 
