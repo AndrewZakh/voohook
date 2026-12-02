@@ -86,6 +86,10 @@ tasks:
       summary: port demo.sh — the disposable two-developer sandbox from 
         auto-submodule, adapted to the voohook umbrella
       story_points: 2
+    - id: 4
+      summary: recognize registry-branch prefix in the tech class of 
+        version-hook.yml so jear add rides the live hooks
+      story_points: 1
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
