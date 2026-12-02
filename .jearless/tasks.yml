@@ -102,6 +102,10 @@ tasks:
       summary: canonical simplified owl logo (assets/logo.svg) + README 
         wiring, absorbs ad-hoc PR 13
       story_points: 1
+    - id: 3
+      summary: drop the stray .github README pointer, link CONTRIBUTING 
+        from the root README instead
+      story_points: 1
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
