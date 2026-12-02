@@ -1,8 +1,9 @@
 # On every push to main: read the version from env.yml and tag the release.
-# Idempotent by design — if the tag already exists, the run exits quietly:
-# versions are monotonic (voohook never downgrades), so a version seen on
-# main once is already released, and merges that do not change the version
-# are skipped once the initial tag exists.
+# Idempotent by design — versions are monotonic (voohook never downgrades),
+# so a version seen on main once is already released: merges that do not
+# change the version skip the tag step, and the GitHub Release plus the
+# rolling "latest" tag always converge (a manual dispatch heals gaps an
+# interrupted run left behind).
 
 name: release-tag
 
@@ -38,12 +39,14 @@ jobs:
         id: version
         run: echo "version=$(python -c 'import yaml; print(yaml.safe_load(open("env.yml"))["version"])')" >> "$GITHUB_OUTPUT"
       - name: Gap guard
+        id: guard
         env:
           VERSION: ${{ steps.version.outputs.version }}
           FORCE: ${{ inputs.force }}
         run: |
           if [ -n "$(git ls-remote --tags origin "refs/tags/$VERSION")" ]; then
-            echo "tag $VERSION already exists — nothing to do"
+            echo "tag $VERSION already exists — skipping the tag step"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ "$FORCE" = "true" ]; then
@@ -80,6 +83,9 @@ jobs:
               sys.exit(1)
           PY
       - name: Tag the release
+        # skipped when the tag already exists (the guard said so) — a merge
+        # that does not change the version must not fail the workflow
+        if: steps.guard.outputs.skip != 'true'
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -87,15 +93,23 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git tag -a "$VERSION" -m "release $VERSION"
           git push origin "refs/tags/$VERSION"
-          # roll the "latest" tag for pre-commit consumers (rev: latest);
-          # skipped above when no new release happened — latest then already
-          # points at the newest release
-          git tag -f latest
-          git push -f origin refs/tags/latest
       - name: Create the GitHub Release
+        # always converges: the release is created only when missing, and
+        # the "latest" tag always ends up on the current version — a manual
+        # dispatch heals whatever an interrupted run left behind
         env:
           VERSION: ${{ steps.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$VERSION" --generate-notes --title "release $VERSION" \
-            --notes "See the [changelog](https://github.com/AndrewZakh/voohook/blob/main/CHANGELOG.md)."
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            echo "release $VERSION already exists"
+          else
+            gh release create "$VERSION" --generate-notes --title "release $VERSION" \
+              --notes "See the [changelog](https://github.com/AndrewZakh/voohook/blob/main/CHANGELOG.md)."
+          fi
+          # roll the "latest" tag for pre-commit consumers (rev: latest);
+          # the tag itself may not be in this shallow checkout — fetch it
+          # first (a no-op right after the tag step created it locally)
+          git fetch --quiet origin "refs/tags/$VERSION:refs/tags/$VERSION"
+          git tag -f latest "$VERSION"
+          git push -f origin refs/tags/latest
