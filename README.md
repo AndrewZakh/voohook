@@ -164,8 +164,9 @@ Exit codes everywhere: `0` — fine (warnings allowed); `1` — blocked
 
 - `auto-version-hook` users: config files and `branch_flow` semantics are
   unchanged — swap the installed command (`auto-version-hook …` → `voohook version …`)
-  and the pre-commit repo URL. The old repository stays archived and clonable,
-  so existing `rev: latest` hooks keep working until you switch.
+  and the pre-commit repo URL. The old repositories are frozen with a
+  moved-to-voohook banner (v1.7.0 / v0.3.0) and stay clonable, so existing
+  `rev:` pins and git-installs keep working until you switch.
 - `auto-submodule` users: `submodule-hook …` → `voohook submodule …`,
   `--push` and `--check` unchanged.
 
