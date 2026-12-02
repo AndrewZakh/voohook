@@ -4,7 +4,8 @@
 tasks:
   bootstrap:
     - id: 1
-      summary: 'community health files: CONTRIBUTING, CoC, SECURITY, PR and issue templates'
+      summary: 'community health files: CONTRIBUTING, CoC, SECURITY, PR and
+        issue templates'
       description: |
         Everything GitHub's community profile likes to see, adapted to this
         repo: contributing guide built around the jearless workflow and the
@@ -15,13 +16,18 @@ tasks:
       story_points: 3
   core:
     - id: 1
-      summary: 'extract shared core: git ops, YAML config loading/validation, exit codes, skip_merges'
+      summary: 'extract shared core: git ops, YAML config loading/validation,
+        exit codes, skip_merges'
       description: |
         The overlap of auto-version-hook and submodule-hook (git fetch/ls-remote/
         ls-tree/index reads, config discovery and validation, JSON output,
         merge-commit detection) becomes voohook.core — the only step of the
         migration with real design work; the rest is mechanics on top of it.
       story_points: 3
+    - id: 2
+      summary: 'CI gate: lint+tests workflow on PR/push; tests collectible by
+        bare pytest (package __init__ files)'
+      story_points: 2
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
@@ -78,7 +84,8 @@ tasks:
       story_points: 2
   release:
     - id: 1
-      summary: 'dogfood self-versioning, release 0.1.0, reserve the name on PyPI'
+      summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
+        PyPI'
       description: |
         voohook versions itself via version-hook.yml (no external dependency on
         auto-version-hook anymore). Tag 0.1.0. Reserve `voohook` on PyPI even if
