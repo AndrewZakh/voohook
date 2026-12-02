@@ -14,6 +14,11 @@ dependencies = [
     "PyYAML>=5.4",
 ]
 
+[project.urls]
+Homepage = "https://github.com/AndrewZakh/voohook"
+Issues = "https://github.com/AndrewZakh/voohook/issues"
+Changelog = "https://github.com/AndrewZakh/voohook/releases"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=7",

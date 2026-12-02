@@ -2,7 +2,8 @@
 
 ![OWL-THAT-WATCHES](./assets/logo-dark.svg)
 
-<!-- badges: release (dynamic from env.yml), CI -->
+[![release](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FAndrewZakh%2Fvoohook%2Fmain%2Fenv.yml&query=%24.version&label=release&color=fca311)](https://github.com/AndrewZakh/voohook/tags)
+[![CI](https://github.com/AndrewZakh/voohook/actions/workflows/ci.yml/badge.svg)](https://github.com/AndrewZakh/voohook/actions/workflows/ci.yml)
 
 **Git hooks that keep your version and your submodule pins honest.**
 
@@ -74,8 +75,8 @@ repos:
   - repo: https://github.com/AndrewZakh/voohook
     rev: latest
     hooks:
-      - id: voohook-version
-      - id: voohook-submodule
+      - id: voohook
+      - id: voohook-push
 ```
 
 ## Philosophy
