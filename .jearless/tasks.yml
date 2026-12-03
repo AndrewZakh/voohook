@@ -106,6 +106,10 @@ tasks:
       summary: drop the stray .github README pointer, link CONTRIBUTING 
         from the root README instead
       story_points: 1
+    - id: 4
+      summary: fetch and offline policy — measure the cost, document the 
+        trade-off, return the rev-pinning note to the README
+      story_points: 1
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
