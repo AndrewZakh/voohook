@@ -68,6 +68,10 @@ tasks:
         in env.yml. A single optional voohook.yml would be prettier, but only
         additive — existing parent-project configs must keep working unchanged.
       story_points: 2
+    - id: 3
+      summary: config transparency — warn when the unified file is 
+        shadowed by a legacy one, report the effective source per domain
+      story_points: 2
   infra:
     - id: 1
       summary: 'install.sh (pre-commit + pre-push) and .pre-commit-hooks.yaml'
