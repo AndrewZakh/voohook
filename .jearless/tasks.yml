@@ -98,6 +98,10 @@ tasks:
       summary: hook runtime diagnostics — readable error when voohook is 
         missing from PATH, install prints the resolved executable
       story_points: 1
+    - id: 7
+      summary: windows-latest in the CI matrix and triage of what breaks 
+        (migrated from avh 5)
+      story_points: 3
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
