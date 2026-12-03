@@ -90,6 +90,10 @@ tasks:
       summary: recognize registry-branch prefix in the tech class of 
         version-hook.yml so jear add rides the live hooks
       story_points: 1
+    - id: 5
+      summary: install.sh idempotency — recognize own hooks, never clobber
+        the original backup, uninstall and restore
+      story_points: 2
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
