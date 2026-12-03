@@ -53,6 +53,11 @@ tasks:
         Read-only stays read-only: the hook changes nothing.
         Surfaces as `voohook submodule` and `voohook submodule --push`.
       story_points: 3
+    - id: 2
+      summary: edge contract — worktree-vs-index drift in both domains, 
+        unstaged env.yml under auto_stage, uninitialized submodule, 
+        .gitmodules orphan, renamed lookup branch; policies plus tests
+      story_points: 3
   cli:
     - id: 1
       summary: 'full CLI: version/submodule subcommands + combined --check'
