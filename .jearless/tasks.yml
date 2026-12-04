@@ -37,7 +37,7 @@ tasks:
         first nonzero exit wins; submodule stays quiet-0 without config'
       story_points: 3
     - id: 4
-      summary: verification-failure semantics audit — every cannot-verify 
+      summary: verification-failure semantics audit — every cannot-verify
         path gets an explicit documented outcome, none silent; merge-queue
         scenario
       story_points: 2
@@ -49,6 +49,10 @@ tasks:
         mirrors and the e2e tests (trunk-based + GitFlow, catch-up, merge-skip).
         The command surfaces as `voohook version`.
       story_points: 3
+    - id: 2
+      summary: version domains — top-level design doc from the Macroscada
+        case (spec-first, no code)
+      story_points: 2
   submodule:
     - id: 1
       summary: 'port submodule_hook onto voohook.core'
@@ -59,8 +63,8 @@ tasks:
         Surfaces as `voohook submodule` and `voohook submodule --push`.
       story_points: 3
     - id: 2
-      summary: edge contract — worktree-vs-index drift in both domains, 
-        unstaged env.yml under auto_stage, uninitialized submodule, 
+      summary: edge contract — worktree-vs-index drift in both domains,
+        unstaged env.yml under auto_stage, uninitialized submodule,
         .gitmodules orphan, renamed lookup branch; policies plus tests
       story_points: 3
   cli:
@@ -79,7 +83,7 @@ tasks:
         additive — existing parent-project configs must keep working unchanged.
       story_points: 2
     - id: 3
-      summary: config transparency — warn when the unified file is 
+      summary: config transparency — warn when the unified file is
         shadowed by a legacy one, report the effective source per domain
       story_points: 2
   infra:
@@ -97,11 +101,11 @@ tasks:
         and this repo's own workflows: lint+tests, self version-check, release-tag.
       story_points: 2
     - id: 3
-      summary: port demo.sh — the disposable two-developer sandbox from 
+      summary: port demo.sh — the disposable two-developer sandbox from
         auto-submodule, adapted to the voohook umbrella
       story_points: 2
     - id: 4
-      summary: recognize registry-branch prefix in the tech class of 
+      summary: recognize registry-branch prefix in the tech class of
         version-hook.yml so jear add rides the live hooks
       story_points: 1
     - id: 5
@@ -109,11 +113,11 @@ tasks:
         the original backup, uninstall and restore
       story_points: 2
     - id: 6
-      summary: hook runtime diagnostics — readable error when voohook is 
+      summary: hook runtime diagnostics — readable error when voohook is
         missing from PATH, install prints the resolved executable
       story_points: 1
     - id: 7
-      summary: windows-latest in the CI matrix and triage of what breaks 
+      summary: windows-latest in the CI matrix and triage of what breaks
         (migrated from avh 5)
       story_points: 3
   docs:
@@ -125,15 +129,15 @@ tasks:
         docs/branch-flow-design.md comes over from auto-version-hook.
       story_points: 2
     - id: 2
-      summary: canonical simplified owl logo (assets/logo.svg) + README 
+      summary: canonical simplified owl logo (assets/logo.svg) + README
         wiring, absorbs ad-hoc PR 13
       story_points: 1
     - id: 3
-      summary: drop the stray .github README pointer, link CONTRIBUTING 
+      summary: drop the stray .github README pointer, link CONTRIBUTING
         from the root README instead
       story_points: 1
     - id: 4
-      summary: fetch and offline policy — measure the cost, document the 
+      summary: fetch and offline policy — measure the cost, document the
         trade-off, return the rev-pinning note to the README
       story_points: 1
   release:
@@ -154,6 +158,6 @@ tasks:
         Not before voohook reaches 1.0.0.
       story_points: 1
     - id: 3
-      summary: release-tag idempotency — no-change merges stay green, the 
+      summary: release-tag idempotency — no-change merges stay green, the
         release and the latest tag always converge
       story_points: 2
