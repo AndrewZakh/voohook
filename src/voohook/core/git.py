@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 
 class GitError(RuntimeError):
@@ -115,6 +115,11 @@ def stage(cwd: Path, path: str) -> None:
     git(["add", "--", path], cwd)
 
 
+def has_unstaged_changes(cwd: Path, path: str) -> bool:
+    """Whether the worktree copy of ``path`` differs from the index copy."""
+    return bool(git(["diff", "--name-only", "--", path], cwd).strip())
+
+
 # --- submodule plumbing -----------------------------------------------------------
 
 
@@ -129,6 +134,17 @@ def index_gitlink(cwd: Path, path: str) -> Optional[Tuple[str, str]]:
         if len(parts) == 3 and parts[2] == "0":
             return parts[0], parts[1]
     return None
+
+
+def index_gitlinks(cwd: Path) -> Dict[str, str]:
+    """{path: sha} of every submodule gitlink (mode 160000) in the index."""
+    result: Dict[str, str] = {}
+    for line in git(["ls-files", "-s"], cwd).splitlines():
+        meta, _, entry_path = line.partition("\t")
+        parts = meta.split()
+        if len(parts) == 3 and parts[2] == "0" and parts[0] == "160000":
+            result[entry_path] = parts[1]
+    return result
 
 
 def tree_gitlink(cwd: Path, ref: str, path: str) -> Optional[Tuple[str, str]]:

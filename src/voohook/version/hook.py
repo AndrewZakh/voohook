@@ -220,6 +220,7 @@ def run_hook(
 
     if new_version is not None:
         text = vfile.read_text(encoding="utf-8") if vfile.exists() else ""
+        had_unstaged = vfile.exists() and gittools.has_unstaged_changes(root, cfg.version.file)
         try:
             new_text = write_key(text, cfg.version.key, str(new_version))
         except VersionFileError as exc:
@@ -228,6 +229,12 @@ def run_hook(
         vfile.write_text(new_text, encoding="utf-8")
         if cfg.hooks.auto_stage:
             gittools.stage(root, cfg.version.file)
+            if had_unstaged:
+                log.warning(
+                    "voohook: %s had unstaged edits before the bump — they ride "
+                    "this commit (auto_stage stages the whole file)",
+                    cfg.version.file,
+                )
             log.debug("staged %s", cfg.version.file)
     if cfg.hooks.auto_stage:
         for rel_path in mirrored:
