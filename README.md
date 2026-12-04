@@ -79,6 +79,10 @@ repos:
       - id: voohook-push
 ```
 
+`latest` is a real git tag, rolled to every release — convenient, but
+mutable: for reproducible installs pin the version (`rev: v0.10.0`) or a
+commit SHA.
+
 ## Philosophy
 
 Four principles, inherited unchanged from the parent projects:
@@ -187,6 +191,24 @@ and where the bump itself depends on unconfirmable data, it blocks.
 | submodule remote unreachable during pre-push | warning — the dangling check is skipped, the folder and sha are named (fail open, loudly) |
 | pinned submodule not initialized during pre-push | warning — the dangling check is skipped, the init command is suggested |
 | two parallel features land sequentially | **coalescing** — both claimed the same version, both land under one minor; no double bump |
+
+### Fetch, offline, and freshness
+
+The version hook fetches the target branches before computing the bump —
+freshness is part of correctness. The measured cost on a WAN link to GitHub:
+**~2.0 s** for `ls-remote --heads`, **~1.7 s** for an up-to-date `fetch`
+(milliseconds on a LAN or local remote). When the remote is unreachable the
+hook **blocks** rather than bumps against stale data (see above).
+
+Escape hatches, each with its trade-off:
+
+- `voohook version --no-fetch` — one run against the local remote-tracking
+  refs;
+- `git.fetch: false` in the config — always; a stale tracking ref can
+  **under-bump** (the no-downgrade rule then keeps the lower number until a
+  regular online commit catches up) — `git fetch` refreshes the truth;
+- a repository with no origin yet skips cleanly (first local commits are not
+  punished with a network error).
 
 ## Migrating from the parent projects
 
