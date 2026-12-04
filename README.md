@@ -176,6 +176,18 @@ Messy reality, met halfway — the policies in one place:
 | lookup branch missing on the remote / fetch failed | soft check skipped, a warning names the branch; the hard pin-vs-index check still runs |
 | nothing pinned is touched | quiet |
 
+### Cannot verify ≠ success
+
+The one rule underneath: an inability to confirm state is never silent —
+and where the bump itself depends on unconfirmable data, it blocks.
+
+| Scenario | Outcome |
+|---|---|
+| remote unreachable while fetching the live base (version domain) | **block** — the bump kind depends on data we cannot confirm (exit 1, the failed git command is named) |
+| submodule remote unreachable during pre-push | warning — the dangling check is skipped, the folder and sha are named (fail open, loudly) |
+| pinned submodule not initialized during pre-push | warning — the dangling check is skipped, the init command is suggested |
+| two parallel features land sequentially | **coalescing** — both claimed the same version, both land under one minor; no double bump |
+
 ## Migrating from the parent projects
 
 - `auto-version-hook` users: config files and `branch_flow` semantics are

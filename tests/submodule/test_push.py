@@ -146,3 +146,19 @@ def test_real_git_push_blocked_then_fixed(repo, git):
     repo.git("push", "-q", "origin", "HEAD:refs/heads/master", cwd=repo.sub)
     push = git("push", "origin", "master", cwd=repo.work, check=False)
     assert push.returncode == 0
+
+
+def test_push_offline_unknown_sha_fails_open_with_warning(repo, git, capsys):
+    # offline + a sha the local submodule does not know: "cannot determine"
+    # is a warning with the folder and sha named — fail open, but loudly
+    import shutil
+
+    fake = "1234567890abcdef1234567890abcdef12345678"
+    git("update-index", "--cacheinfo", f"160000,{fake},{SUB_FOLDER}", cwd=repo.work)
+    git("commit", "-qm", "point the submodule at a fabricated sha", cwd=repo.work)
+    shutil.rmtree(repo.sub_origin)  # the submodule's remote is gone (offline)
+    result = repo.run_push_hook(repo.push_lines())
+    assert result.ok  # cannot verify — fail open
+    err = capsys.readouterr().err
+    assert "could not verify" in err
+    assert "1234567" in err  # the sha is named
