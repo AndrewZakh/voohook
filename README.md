@@ -55,6 +55,7 @@ Requires Python 3.11+.
 ```sh
 pip install git+https://github.com/AndrewZakh/voohook.git
 ./scripts/install.sh   # installs .git/hooks/pre-commit and .git/hooks/pre-push
+                        # idempotent: --uninstall restores what was there before
 ```
 
 Then:
