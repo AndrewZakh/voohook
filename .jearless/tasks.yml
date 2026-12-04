@@ -36,6 +36,11 @@ tasks:
       summary: 'umbrella entries: voohook pre-commit / pre-push run version+submodule,
         first nonzero exit wins; submodule stays quiet-0 without config'
       story_points: 3
+    - id: 4
+      summary: verification-failure semantics audit — every cannot-verify 
+        path gets an explicit documented outcome, none silent; merge-queue
+        scenario
+      story_points: 2
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
