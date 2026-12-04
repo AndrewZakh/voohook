@@ -221,3 +221,13 @@ def test_two_submodules_reported_together(repo_two, capsys):
     captured = capsys.readouterr()
     assert "libs/other" in captured.out  # the healthy one is reported too
     assert "unchanged" in captured.out
+
+
+def test_unpinned_submodule_warns(repo, git, capsys):
+    # the submodule is in the index, but the config forgot to pin it:
+    # adoption debt — a warning, never a block
+    (repo.work / "env.yml").write_text("version: v0.1.0\n", encoding="utf-8")
+    git("add", "env.yml", cwd=repo.work)
+    result = repo.run_hook()
+    assert result.ok
+    assert "not pinned in the config" in capsys.readouterr().err

@@ -540,3 +540,20 @@ def test_check_passes_on_merge_commit_with_skip_merges(gitflow_repo, git):
         assert "branch could not be determined" in proc.stderr
     finally:
         git("merge", "--abort", cwd=gitflow_repo)
+
+
+def test_unstaged_edits_ride_the_bump(repo, git, caplog):
+    # env.yml is atomic: a version bump stages the WHOLE file, so unstaged
+    # edits ride the commit — loudly, with a warning
+    git("checkout", "-b", "feature/ride", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\nnotes: edited by hand\n", encoding="utf-8"
+    )
+    stage_change(git, repo)
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        result = run_hook(AppConfig(), repo=repo)
+    assert result.changed is True
+    assert any("unstaged edits" in record.message for record in caplog.records)
+    staged = git("show", ":env.yml", cwd=repo).stdout
+    assert "v1.3.3" in staged
+    assert "notes: edited by hand" in staged

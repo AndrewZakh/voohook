@@ -161,6 +161,21 @@ Ready-made jobs to copy into the target repository:
 Exit codes everywhere: `0` — fine (warnings allowed); `1` — blocked
 (the hook would rewrite / the pin diverged / unknown branch); `2` — config problems.
 
+## The edge contract
+
+Messy reality, met halfway — the policies in one place:
+
+| Scenario | Outcome |
+|---|---|
+| `env.yml` edited but not staged (submodule domain) | the **index copy wins** — it is what the commit carries; a warning carries the `git add` reminder |
+| `env.yml` has unstaged edits when a bump writes it | the bump **carries them** — `auto_stage` stages the whole file; a warning says so (`env.yml` is atomic by design) |
+| submodule checkout differs from the index | verdict by the **index** + a warning (`git add` the folder when the switch is intentional) |
+| submodule in the index, not pinned in the config | warning — adoption debt, never a block |
+| pinned folder is not a submodule in the index | block (exit 2 — config error) |
+| pinned submodule not initialized | verdicts still run — they read the **index**, not the checkout |
+| lookup branch missing on the remote / fetch failed | soft check skipped, a warning names the branch; the hard pin-vs-index check still runs |
+| nothing pinned is touched | quiet |
+
 ## Migrating from the parent projects
 
 - `auto-version-hook` users: config files and `branch_flow` semantics are

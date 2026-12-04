@@ -70,6 +70,7 @@ def run_hook(cfg: AppConfig, repo: Path, reporter: Reporter) -> HookResult:
         return HookResult(ok=True, skipped=True)
 
     cfg = _effective_config(cfg, repo, reporter)
+    _warn_unpinned_submodules(cfg, repo, reporter)
     if not cfg.submodules:
         return HookResult()
 
@@ -243,6 +244,17 @@ def _config_error(spec: SubmoduleSpec, message: str) -> Exception:
     from .config import ConfigError
 
     return ConfigError(f"env.yml: submodule '{spec.folder}': {message}")
+
+
+def _warn_unpinned_submodules(cfg: AppConfig, repo: Path, reporter: Reporter) -> None:
+    """A submodule in the index but not in the config is adoption debt, not a block."""
+    pinned = {spec.folder for spec in cfg.submodules}
+    for folder in sorted(gittools.index_gitlinks(repo)):
+        if folder not in pinned:
+            reporter.warning(
+                f"voohook: {folder} — submodule in the index but not pinned in the "
+                "config; add it to the submodules section or remove the submodule"
+            )
 
 
 def _short(sha: str) -> str:
