@@ -93,13 +93,36 @@ if [ "$UNINSTALL" -eq 1 ]; then
     uninstall_hook pre-commit
     uninstall_hook pre-push
 else
+    # show the executable the hooks will call: IDEs and GUIs often run git
+    # with a different PATH than the shell that installed the hooks
+    if command -v voohook >/dev/null 2>&1; then
+        echo "using voohook at: $(command -v voohook)"
+    else
+        echo "install.sh: warning: 'voohook' is not on PATH right now —" \
+            "the hooks will report this until it is (pip install voohook)" >&2
+    fi
+
     install_hook pre-commit '#!/bin/sh
 # installed by voohook
+if ! command -v voohook >/dev/null 2>&1; then
+    echo "voohook: the '\''voohook'\'' command is not on PATH in this hook'\''s environment" >&2
+    echo "    (IDEs and GUIs often run git with a different PATH than the install shell)" >&2
+    echo "    fix: run git from a shell where voohook is installed, or pin the" >&2
+    echo "    absolute path in this script: exec /path/to/voohook pre-commit \"\$@\"" >&2
+    exit 2
+fi
 exec voohook pre-commit "$@"'
 
     install_hook pre-push '#!/bin/sh
 # installed by voohook; git passes the remote name and URL as $1/$2,
 # the pushed refs arrive on stdin
+if ! command -v voohook >/dev/null 2>&1; then
+    echo "voohook: the '\''voohook'\'' command is not on PATH in this hook'\''s environment" >&2
+    echo "    (IDEs and GUIs often run git with a different PATH than the install shell)" >&2
+    echo "    fix: run git from a shell where voohook is installed, or pin the" >&2
+    echo "    absolute path in this script: exec /path/to/voohook pre-push \"\$@\"" >&2
+    exit 2
+fi
 exec voohook pre-push "$@"'
 fi
 
