@@ -557,3 +557,51 @@ def test_unstaged_edits_ride_the_bump(repo, git, caplog):
     staged = git("show", ":env.yml", cwd=repo).stdout
     assert "v1.3.3" in staged
     assert "notes: edited by hand" in staged
+
+
+def test_unreachable_remote_blocks_the_bump(repo, git):
+    # the live base cannot be confirmed: inability to verify is NOT success —
+    # the bump kind depends on data we cannot fetch, so the hook blocks
+    git("checkout", "-b", "feature/offline", cwd=repo)
+    stage_change(git, repo)
+    import shutil
+
+    shutil.rmtree(repo.parent / "origin.git")
+    from voohook.core.git import GitError
+
+    # at the hook level the raw GitError propagates; the CLI maps it to
+    # exit 1 (blocked) — inability to verify is not success
+    with pytest.raises(GitError, match="ls-remote"):
+        run_hook(AppConfig(), repo=repo)
+
+
+def test_sequential_features_coalesce_on_landing(repo, git):
+    # the merge-queue scenario: two features off the same base claim the same
+    # version; both land under ONE minor (coalescing) — no double bump; the
+    # slow developer's next commit re-bases on the live master
+    git("checkout", "-b", "feature/a", cwd=repo)
+    stage_change(git, repo)
+    run_hook(AppConfig(), repo=repo)
+    git("add", "env.yml", cwd=repo)
+    git("commit", "-m", "a", cwd=repo)
+
+    git("checkout", "-b", "feature/b", "master", cwd=repo)
+    stage_change(git, repo)
+    run_hook(AppConfig(), repo=repo)
+    git("add", "env.yml", cwd=repo)
+    git("commit", "-m", "b", cwd=repo)
+    assert read_version(repo) == "v1.3.3"  # both claimed the same minor
+
+    git("checkout", "master", cwd=repo)
+    git("merge", "--no-ff", "-m", "merge a", "feature/a", cwd=repo)
+    git("merge", "--no-ff", "-m", "merge b", "feature/b", cwd=repo)
+    assert read_version(repo) == "v1.3.3"  # coalesced: one minor for both
+    git("push", "-q", "origin", "master", cwd=repo)
+
+    # the catch-up: b pulls master in, commits again -> the live base moved
+    git("checkout", "feature/b", cwd=repo)
+    git("merge", "-q", "master", cwd=repo)
+    stage_change(git, repo)
+    result = run_hook(AppConfig(), repo=repo)
+    assert result.changed is True
+    assert read_version(repo) == "v1.4.3"
