@@ -1,4 +1,9 @@
-"""scripts/install.sh: both hooks, from any cwd, with a backup."""
+"""scripts/install.sh: both hooks, from any cwd, with a backup.
+
+The installer is idempotent: it recognizes its own hooks (the marker line),
+never overwrites the original backup without --force, and --uninstall
+restores what was there before. The scenarios come verbatim from the
+external review (P0: re-install must not clobber the user's hook)."""
 
 from __future__ import annotations
 
@@ -7,6 +12,22 @@ import subprocess
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent.parent.parent / "scripts"
+USER_HOOK = "#!/bin/sh\necho old hook\n"
+OTHER_BACKUP = "#!/bin/sh\necho the real original\n"
+
+
+def run_install(repo, *flags, check=True):
+    return subprocess.run(
+        [str(SCRIPTS / "install.sh"), *flags, str(repo.work)],
+        cwd=repo.work,
+        check=check,
+        capture_output=True,
+        text=True,
+    )
+
+
+def hook_path(repo, name):
+    return repo.work / ".git" / "hooks" / name
 
 
 def test_install_sh_installs_both_hooks_from_foreign_cwd(repo, tmp_path):
@@ -29,8 +50,8 @@ def test_install_sh_installs_both_hooks_from_foreign_cwd(repo, tmp_path):
 
 
 def test_install_sh_backs_up_existing_hooks(repo, tmp_path):
-    existing = repo.work / ".git" / "hooks" / "pre-commit"
-    existing.write_text("#!/bin/sh\necho old hook\n", encoding="utf-8")
+    existing = hook_path(repo, "pre-commit")
+    existing.write_text(USER_HOOK, encoding="utf-8")
     subprocess.run(
         [str(SCRIPTS / "install.sh"), str(repo.work)],
         cwd=tmp_path,
@@ -38,6 +59,57 @@ def test_install_sh_backs_up_existing_hooks(repo, tmp_path):
         capture_output=True,
         text=True,
     )
-    assert (repo.work / ".git" / "hooks" / "pre-commit.bak").read_text(
+    assert hook_path(repo, "pre-commit.bak").read_text(encoding="utf-8") == USER_HOOK
+
+
+def test_reinstall_does_not_clobber_the_original_backup(repo):
+    # the review's P0 scenario: a user hook, install, RE-install — the
+    # backup must still be the user's original, not our own first install
+    hook_path(repo, "pre-commit").write_text(USER_HOOK, encoding="utf-8")
+    run_install(repo)
+    run_install(repo)  # the hook is ours now; the backup must not move
+    assert hook_path(repo, "pre-commit.bak").read_text(encoding="utf-8") == USER_HOOK
+    assert "# installed by voohook" in hook_path(repo, "pre-commit").read_text(
         encoding="utf-8"
-    ) == "#!/bin/sh\necho old hook\n"
+    )
+
+
+def test_foreign_hook_with_existing_backup_refuses_then_forces(repo):
+    hook_path(repo, "pre-commit").write_text(USER_HOOK, encoding="utf-8")
+    hook_path(repo, "pre-commit.bak").write_text(OTHER_BACKUP, encoding="utf-8")
+
+    refused = run_install(repo, check=False)
+    assert refused.returncode == 1
+    # nothing moved: the foreign hook stays, the backup stays
+    assert hook_path(repo, "pre-commit").read_text(encoding="utf-8") == USER_HOOK
+    assert hook_path(repo, "pre-commit.bak").read_text(encoding="utf-8") == OTHER_BACKUP
+
+    forced = run_install(repo, "--force")
+    assert forced.returncode == 0
+    assert "# installed by voohook" in hook_path(repo, "pre-commit").read_text(
+        encoding="utf-8"
+    )
+    # --force is the explicit decision: the backup now holds the foreign hook
+    assert hook_path(repo, "pre-commit.bak").read_text(encoding="utf-8") == USER_HOOK
+
+
+def test_uninstall_restores_the_backup(repo):
+    hook_path(repo, "pre-commit").write_text(USER_HOOK, encoding="utf-8")
+    run_install(repo)
+    run_install(repo, "--uninstall")
+    assert hook_path(repo, "pre-commit").read_text(encoding="utf-8") == USER_HOOK
+    assert not hook_path(repo, "pre-commit.bak").exists()
+    assert not hook_path(repo, "pre-push").exists()
+
+
+def test_uninstall_removes_our_hook_without_a_backup(repo):
+    run_install(repo)
+    run_install(repo, "--uninstall")
+    assert not hook_path(repo, "pre-commit").exists()
+    assert not hook_path(repo, "pre-push").exists()
+
+
+def test_uninstall_leaves_foreign_hooks_untouched(repo):
+    hook_path(repo, "pre-commit").write_text(USER_HOOK, encoding="utf-8")
+    run_install(repo, "--uninstall")
+    assert hook_path(repo, "pre-commit").read_text(encoding="utf-8") == USER_HOOK
