@@ -62,11 +62,40 @@ def find_config(explicit: Optional[str], repo_root: Path) -> Optional[Path]:
     return find_config_core(explicit, CONFIG_ENV_VAR, CANDIDATES, repo_root)
 
 
+_SUBMODULE_KEYS = {"submodules", "submodule_hook"}
+
+
+def _shadow_warning(chosen: Path, repo_root: Path) -> None:
+    """A voohook.yml carrying pins but beaten by env.yml deserves a warning.
+
+    Silent when the unified file holds no submodule keys: adopting it for the
+    version domain next to an env.yml with pins is a legitimate split.
+    """
+    if chosen.name == UNIFIED_CONFIG:
+        return
+    unified = repo_root / UNIFIED_CONFIG
+    if not unified.is_file():
+        return
+    try:
+        raw = yaml.safe_load(unified.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return
+    if isinstance(raw, dict) and _SUBMODULE_KEYS & set(raw):
+        log.warning(
+            "voohook: %s contains submodule pins, but %s has priority for the "
+            "submodule domain — edit the winning file or remove the shadowed keys",
+            unified.name,
+            chosen.name,
+        )
+
+
 def load_config(explicit: Optional[str], repo_root: Path) -> Optional[AppConfig]:
     """Read and validate the worktree copy of the config; None if there is none."""
     path = find_config(explicit, repo_root)
     if path is None:
         return None
+    _shadow_warning(path, repo_root)
+    log.debug("voohook: submodule domain config: %s", path.name)
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
