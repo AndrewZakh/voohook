@@ -113,3 +113,30 @@ def test_uninstall_leaves_foreign_hooks_untouched(repo):
     hook_path(repo, "pre-commit").write_text(USER_HOOK, encoding="utf-8")
     run_install(repo, "--uninstall")
     assert hook_path(repo, "pre-commit").read_text(encoding="utf-8") == USER_HOOK
+
+
+def test_hooks_diagnose_missing_voohook(repo):
+    # the IDE reality: git runs the hook with a PATH that lacks voohook —
+    # a readable diagnosis (exit 2), not a bare "command not found"
+    run_install(repo)
+    proc = subprocess.run(
+        [str(hook_path(repo, "pre-commit"))],
+        env={"PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 2
+    assert "not on PATH" in proc.stderr
+    assert "absolute path" in proc.stderr  # the fix is spelled out
+
+
+def test_install_prints_the_resolved_executable(repo):
+    venv_bin = Path(__import__("sys").executable).parent
+    proc = subprocess.run(
+        [str(SCRIPTS / "install.sh"), str(repo.work)],
+        env={**os.environ, "PATH": f"{venv_bin}:{os.environ['PATH']}"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "using voohook at:" in proc.stdout
