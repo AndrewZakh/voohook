@@ -1,0 +1,27 @@
+# sprint 1 — operation reliability: honest installs, edge contracts, verifiable checks.
+# Born from the external review (2026-12-03) triaged against the parents' registries:
+# confirm-the-bug first (infra/5), then contracts (submodule/2, core/4), then visibility
+# (cli/3, infra/6), closing with documentation (docs/4). Windows (infra/7) is left for
+# sprint 2 by the owner's call. The file's git birth is the sprint start; the order
+# below is the sprint priority.
+plan:
+  goal: "operation reliability: honest installs, edge contracts, verifiable checks"
+
+  tasks:
+    - task: infra/5
+      planned: {start: 2026-12-04, end: 2026-12-05}
+
+    - task: submodule/2
+      planned: {start: 2026-12-05, end: 2026-12-08}
+
+    - task: core/4
+      planned: {start: 2026-12-08, end: 2026-12-09}
+
+    - task: cli/3
+      planned: {start: 2026-12-09, end: 2026-12-10}
+
+    - task: infra/6
+      planned: {start: 2026-12-10, end: 2026-12-10}
+
+    - task: docs/4
+      planned: {start: 2026-12-11, end: 2026-12-11}
