@@ -8,6 +8,7 @@ branch_flow, …) are deliberately ignored — see parse_config.
 
 from __future__ import annotations
 
+import logging
 import shutil
 
 from voohook.submodule import load_config
@@ -41,3 +42,32 @@ def test_voohook_yml_without_pins_pins_nothing(repo):
     assert cfg is not None
     assert cfg.source.name == "voohook.yml"
     assert cfg.submodules == []
+
+
+def test_shadowed_unified_pins_warn(repo, caplog):
+    # voohook.yml carries pins, but env.yml wins: say so
+    (repo.work / "voohook.yml").write_text(
+        "submodules: []\n", encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        cfg = load_config(None, repo.work)
+    assert cfg.source.name == "env.yml"
+    assert any("has priority" in record.message for record in caplog.records)
+
+
+def test_unified_without_pins_does_not_warn(repo, caplog):
+    (repo.work / "voohook.yml").write_text(
+        "version: v1.2.3\n", encoding="utf-8"
+    )
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        load_config(None, repo.work)
+    assert not any("priority" in record.message for record in caplog.records)
+
+
+def test_effective_pins_source_reported(repo, caplog):
+    with caplog.at_level(logging.DEBUG, logger="voohook"):
+        load_config(None, repo.work)
+    assert any(
+        "submodule domain config: env.yml" in record.message
+        for record in caplog.records
+    )

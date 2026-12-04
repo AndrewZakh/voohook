@@ -55,6 +55,33 @@ _LEGACY_MESSAGE = (
     "branch_flow replaces protected_branch/bump.rules/ignore_branches_regex, "
     f"see {DESIGN_DOC}"
 )
+_VERSION_KEYS = {"version", "git", "branch_flow", "hooks", "version_files"}
+
+
+def _shadow_warning(chosen: Optional[Path], repo_root: Path) -> None:
+    """A voohook.yml carrying our keys but beaten by a legacy name deserves a warning.
+
+    Silent when the unified file holds none of our keys: a voohook.yml adopted
+    for the pins next to a legacy version config is a legitimate split, not a
+    shadow.
+    """
+    if chosen is None or chosen.name == UNIFIED_CONFIG:
+        return
+    unified = repo_root / UNIFIED_CONFIG
+    if not unified.is_file():
+        return
+    try:
+        raw = yaml.safe_load(unified.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError:
+        return  # its own load attempt will complain properly
+    if isinstance(raw, dict) and _VERSION_KEYS & set(raw):
+        log.warning(
+            "voohook: %s contains version configuration, but %s has priority "
+            "for the version domain — edit the winning file or remove the "
+            "shadowed keys",
+            unified.name,
+            chosen.name,
+        )
 
 
 DEFAULT_PARSE_REGEX = r"^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$"
@@ -125,6 +152,11 @@ class AppConfig:
 
 def load_config(explicit: Optional[str], repo_root: Path) -> AppConfig:
     path = find_config(explicit, CONFIG_ENV_VAR, CONFIG_CANDIDATES, repo_root)
+    _shadow_warning(path, repo_root)
+    log.debug(
+        "voohook: version domain config: %s",
+        path if path is not None else "built-in defaults",
+    )
     cfg = AppConfig()
     if path is None:
         _validate(cfg, None)

@@ -9,6 +9,8 @@ the section form (file/key/parse_regex, master wherever it points).
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 import yaml
 
@@ -84,3 +86,32 @@ def test_empty_string_version_rejected(repo):
     write(repo / "voohook.yml", "version: ''\n")
     with pytest.raises(ConfigError):
         load_config(None, repo)
+
+
+def test_shadowed_unified_config_warns(repo, caplog):
+    # voohook.yml carries version keys, but the legacy name wins: say so
+    write(repo / "version-hook.yml", "git:\n  fetch: false\n")
+    write(repo / "voohook.yml", "version: v9.9.9\n")
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        cfg = load_config(None, repo)
+    assert cfg.source.name == "version-hook.yml"
+    assert any("has priority" in record.message for record in caplog.records)
+
+
+def test_unified_without_version_keys_does_not_warn(repo, caplog):
+    # a voohook.yml adopted for pins next to a legacy version config is a
+    # legitimate split, not a shadow
+    write(repo / "version-hook.yml", "git:\n  fetch: false\n")
+    write(repo / "voohook.yml", "submodules: []\n")
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        load_config(None, repo)
+    assert not any("priority" in record.message for record in caplog.records)
+
+
+def test_effective_source_reported_in_verbose(repo, caplog):
+    with caplog.at_level(logging.DEBUG, logger="voohook"):
+        load_config(None, repo)
+    assert any(
+        "version domain config: built-in defaults" in record.message
+        for record in caplog.records
+    )
