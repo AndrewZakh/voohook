@@ -1,0 +1,26 @@
+# sprint 3 — adoption: voohook in every forest tree.
+# Born from the self-review census (2026-12-06): three trees ride the frozen
+# parent (jearless, milkcow, devops), Macroscada waits for the pilot; PyPI is
+# current at 0.15.0. The order is risk-ascending: the mechanical Macromer
+# flips first, then the live domain pilot, closing with the 1.0.0 decision on
+# fresh scars. The first task is planning the sprint (planning/2 carries the
+# adoption recipe, this carve and this plan). The file's git birth is the
+# sprint start; the order below is the sprint priority.
+plan:
+  goal: "adoption: three flips, one live domain pilot, the 1.0.0 gate"
+
+  tasks:
+    - task: adoption/1
+      planned: {start: 2026-12-07, end: 2026-12-07}
+
+    - task: adoption/2
+      planned: {start: 2026-12-07, end: 2026-12-08}
+
+    - task: adoption/3
+      planned: {start: 2026-12-08, end: 2026-12-08}
+
+    - task: adoption/4
+      planned: {start: 2026-12-08, end: 2026-12-10}
+
+    - task: adoption/5
+      planned: {start: 2026-12-11, end: 2026-12-11}
