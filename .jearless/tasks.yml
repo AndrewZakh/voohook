@@ -41,6 +41,14 @@ tasks:
         path gets an explicit documented outcome, none silent; merge-queue
         scenario
       story_points: 2
+    - id: 5
+      summary: key-mirrors — version_files entries with key+parse_regex
+        (YAML-key mirrors beside regex mirrors, global mechanism)
+      story_points: 2
+    - id: 6
+      summary: the domain engine — branch-slug selection, per-domain bump
+        and catch-up, first-mirror-is-source semantics
+      story_points: 4
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
@@ -85,6 +93,10 @@ tasks:
     - id: 3
       summary: config transparency — warn when the unified file is
         shadowed by a legacy one, report the effective source per domain
+      story_points: 2
+    - id: 4
+      summary: --json domains section and symmetric --check (any level
+        would-bump exits 1)
       story_points: 2
   infra:
     - id: 1
@@ -161,3 +173,8 @@ tasks:
       summary: release-tag idempotency — no-change merges stay green, the
         release and the latest tag always converge
       story_points: 2
+  planning:
+    - id: 1
+      summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
+        the task registry carve, the sprint plan'
+      story_points: 3

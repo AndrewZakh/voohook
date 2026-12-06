@@ -1,0 +1,25 @@
+# sprint 2 — version domains: the decided contract, implemented for the second
+# consumer. Born from the six-question design talks (2026-12-06), closed in
+# docs/version-domains.md (D1-D8). The first task of the sprint is planning the
+# sprint itself: planning/1 carries the spec, the registry carve and this plan —
+# paper only, implementation cards stay separate. Windows (infra/7) rides along
+# as the carry-over the owner held back from sprint 1. The file's git birth is
+# the sprint start; the order below is the sprint priority.
+plan:
+  goal: "version domains: branch-slug selection, first-mirror-is-source, json-not-policy"
+
+  tasks:
+    - task: planning/1
+      planned: {start: 2026-12-06, end: 2026-12-07}
+
+    - task: core/5
+      planned: {start: 2026-12-08, end: 2026-12-09}
+
+    - task: core/6
+      planned: {start: 2026-12-09, end: 2026-12-11}
+
+    - task: cli/4
+      planned: {start: 2026-12-11, end: 2026-12-12}
+
+    - task: infra/7
+      planned: {start: 2026-12-12, end: 2026-12-13}

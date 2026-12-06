@@ -1,10 +1,10 @@
-# Version domains — multi-component versioning in a monorepo (top-level design)
+# Version domains — multi-component versioning in a monorepo
 
-**Status:** design draft, top-level. The entry criterion is met — a concrete
-product that hurts: **Macroscada** (tocsv, poller, retention, csvsink,
-emis-emulator in one repository, GitFlow with a moving integration branch
-`release-s{n}`, currently `release-s3`). A detailed spec and an implementation
-sprint get carved from this document; no code exists yet, by design.
+**Status:** decided (2026-12-06). The six open questions of the draft are
+closed — the contract below is what sprint 2 implements. The entry criterion
+held: a concrete product that hurts — **Macroscada** (tocsv, poller,
+retention, csvsink, emis-emulator in one repository, GitFlow with a moving
+integration branch `release-s{n}`, currently `release-s3`).
 
 ## The problem
 
@@ -20,8 +20,8 @@ service would drag the whole matrix of unit, integration and performance
 tests, and a deploy would ship five services where one changed. The wanted
 mechanics:
 
-- a commit that touches only `services/csvsink/**` bumps only the csvsink
-  domain; untouched domains keep their versions;
+- a commit for one service bumps only that service's domain; untouched
+  domains keep their versions;
 - tests and deploys scope themselves to the changed domains;
 - the product version aggregates the manifest — and some domains are
   **product-neutral** (whether the emulator changed does not affect the
@@ -54,56 +54,123 @@ process** with a product-level manifest, language-agnostic, enforced by a
 pre-commit hook and an independent CI check. That intersection is this
 design's slot.
 
-## Model sketch
+## The decided contract
+
+Eight decisions, each with its reason. The numbering survives into the
+implementation cards and the test matrix.
+
+**D1 — the product version keeps its rhythm.** The product master is bumped
+by exactly today's semantics: `branch_flow` class × live base, coalescing
+and no-downgrade included. Domains do not redefine versioning; they multiply
+a proven one. A repository without `domains:` behaves byte-identically to
+today — the additive rule `voohook.yml` itself follows.
+
+**D2 — a domain is selected by the branch-name slug.** Each domain declares
+`match` — a regex over the branch name. A branch matching several domains
+bumps all of them; a branch matching none bumps the product only. The branch
+name is the declared intent — the same truth `branch_flow` already reads —
+not the diff contents. The draft's paths-based selection was replaced in the
+talks: the index says what changed, the name says what the work is for.
+Macroscada's own case: `feature/tooling-2/csvsink_ingestion_policy` bumps
+the product minor (the `feature` class) and the csvsink domain (the slug) —
+whatever files the commit touches.
+
+**D3 — `version_files` per domain; the first element is the source of
+truth.** The live base is read from the FIRST entry; every entry is written.
+The first element is also the hand-edit channel: a human may set a domain
+version forward by editing it directly, and the no-downgrade rule guards the
+floor. The typical shape: the first entry is the domain's key in the shared
+master file (`env.yml` → `domains.csvsink`), the rest are text mirrors — a
+service's `pyproject.toml`, an image-label source file. Key-mirrors are a
+global mechanism (core/5): `key` beside `regex`, available to the product
+version too.
+
+**D4 — bumps inherit; overrides are explicit.** `bump: inherited` is the
+default: the domain inherits the bump kind of the matched `branch_flow`
+class. A domain may override (`bump: patch` on a churny service that rides
+feature branches) — the override is per domain, declared, visible in the
+config.
+
+**D5 — the GitFlow corners.**
+
+- *Hotfix:* a hotfix branch bumps the product patch and the patch of every
+  domain its slug names. Two services hotfixed in one branch — both bump;
+  the team decides the branch, the config decides nothing new.
+- *Feature-in-patch:* a feature for one service inside a patch window rides
+  a feature branch merged into the patch branch. The class decides the bump
+  kind, the slug decides the domains — no new mechanism.
+- *`release-s{n}`:* protected, `policy: keep` — like main. A domain that
+  missed the train catches up on the integration branch: per-domain
+  catch-up, the same convergence the product version already has. `{n}`
+  resolves to the newest existing `release-s*` — a solved problem borrowed
+  from [jearless](https://github.com/AndrewZakh/jearless)
+  (`integration_ref`, tooling/66), not reinvented.
+
+**D6 — dependencies are a non-goal.** No propagation: when poller consumes
+csvsink's contract, poller's author decides whether poller re-declares a
+bump. The manifest is data; resolution belongs to package managers and
+pipelines. This "no" is a product boundary, not a missing feature.
+
+**D7 — git tags stay product-only.** No `csvsink/v1.7.0` component tags.
+Domain versions live in the master file (the manifest) and travel as
+container image labels; `Macroscada 1.0 = CsvSink 1.7 + Emulator 1.9 +
+ToCSV 1.1` is read from the file, not from the tag namespace.
+
+**D8 — `--json` is data, not policy.** `voohook version --json` grows a
+`domains[]` section (name, current, next, files, the would-bump verdict);
+`--check` is symmetric — any level (product or domain) that would bump
+exits 1. What a domain bump means downstream — build skip when the version
+did not move, test gating when it did, deploy scoping to the single changed
+service in helm or compose — consumes the json and the manifest diff.
+voohook reports; the pipeline decides.
+
+## The configuration shape
+
+Schematic — the exact key set is finalized by core/5 (key-mirrors) and
+core/6 (the engine):
 
 ```yaml
-# voohook.yml — the unified form, extended with domains
-version: v1.0.0            # the PRODUCT master version (the manifest level)
-
-domains:                   # the service level; absent = today's behavior
+# voohook.yml — the Macroscada shape
+version: v1.0.0                    # the product master
+branch_flow:                       # trunk, feature, hotfix, integration …
+  - name: integration
+    regex: '^release-s\d+$'        # {n} resolves to the newest existing
+    protected: true
+    policy: keep
+  # …
+domains:
   - name: csvsink
-    paths: ["services/csvsink/**"]     # touched staged paths select the domain
-    product_affecting: true            # gates the product version
+    match: 'csvsink'               # the branch-name slug
+    bump: inherited                # the default; an override is explicit
+    version_files:                 # FIRST = the source of truth
+      - file: env.yml
+        key: domains.csvsink
+      - path: services/csvsink/pyproject.toml
+        regex: '^version = "(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$'
   - name: emis-emulator
-    paths: ["services/emis-emulator/**"]
-    product_affecting: false           # carries its own version, never gates
-  # ... tocsv, poller, retention
+    match: 'emis|emulator'
+    version_files:
+      - file: env.yml
+        key: domains.emis-emulator
 ```
 
-- **Domain selection reads the git index** — the staged paths decide which
-  domain(s) a commit speaks for. Index truth, not commit-message archaeology:
-  the same philosophy `branch_flow` already applies to the bump kind.
-- **The bump algorithm stays singular**: `branch_flow` class × live base,
-  instantiated per selected domain. Coalescing and catch-up semantics carry
-  over per domain.
-- **`release-s{n}`** is a moving integration target. Resolution by the `{n}`
-  pattern — "the newest `release-s*` that exists" — is a solved problem in
-  [jearless](https://github.com/AndrewZakh/jearless) (`integration_ref`,
-  tooling/66); the recipe gets borrowed, not reinvented.
-- **Product version** = the manifest level: `Macroscada 1.0 = CsvSink 1.7 +
-  Emulator 1.9 + ToCSV 1.1 + …`. Whether it is bumped by declaration on the
-  release branch or derived from domain bumps is an open question below.
-- **`--json` grows a `domains[]` section**; `--check` validates every domain
-  against its live base; a repository without `domains:` behaves exactly as
-  today — zero-change back-compat, the same way `voohook.yml` itself is
-  additive.
+## The test matrix
 
-## Open questions (the detailed spec must answer)
-
-1. **Manifest authorship** — is the product version bumped by a human
-   decision on the release branch (the "major is a human decision" principle
-   extended), or derived (max/aggregated) from domain versions?
-2. **Cross-domain propagation** — when a service depends on another (poller
-   reads csvsink's output?), does a dependency bump force a dependent bump?
-3. **Tag scheme** — `csvsink/v1.7.0` component tags + product `v1.0.0`, and
-   how the release pipeline rolls them.
-4. **Mirrors per domain** — `version_files` today serves one master; domains
-   need per-domain mirrors (a service's `pyproject.toml`/image tag source).
-5. **CI granularity** — what `voohook --check` reports per domain, and how a
-   target repo scopes test jobs by changed domains (the Macroscada payoff).
-6. **GitFlow corner** — hotfix `patch/*` bypassing `release-s{n}`: which
-   domains does a hotfix bump, and what does the catch-up do on the
-   integration branch?
+| # | Case | Expected |
+|---|---|---|
+| 1 | no `domains:` section | byte-identical behavior to today (back-compat) |
+| 2 | branch matches no slug | product-only bump |
+| 3 | branch matches two slugs | both domains bump; the product per its class |
+| 4 | `feature/tooling-2/csvsink_ingestion_policy` | product minor + the csvsink domain |
+| 5 | first `version_files` entry ahead of a mirror | the live base comes from the first; all entries are written |
+| 6 | hand-edit of the first entry, forward | honored — the hand-edit channel |
+| 7 | hand-edit backward | refused — the no-downgrade rule, per domain |
+| 8 | a domain behind the integration branch | catch-up on `release-s{n}`, not a skip |
+| 9 | a hotfix naming one slug | product patch + that domain's patch |
+| 10 | `--check`, any level would bump | exit 1, the level named |
+| 11 | `--json` | `domains[]`: current, next, files, verdict per domain |
+| 12 | unknown key in a domain entry | exit 2, the key named (config error) |
+| 13 | a slug matches, `version_files` is empty | exit 2 — a domain must declare its source of truth |
 
 ## Non-goals
 
@@ -111,22 +178,27 @@ domains:                   # the service level; absent = today's behavior
   declared YAML masters and text mirrors, nothing else.
 - A release orchestrator (environments, approvals, rollouts) — the pipeline
   stays "tag + release notes + pins honest".
-- Dependency resolution between services; that is the package manager's and
-  the pipeline's job.
+- Dependency resolution between services (D6): propagation by declaration,
+  never by inference.
+- A component tag namespace (D7): one tag per release, the product's.
 - Any interpretation of commit messages. Ever.
+
+## Implementation map (sprint 2)
+
+- **core/5 — key-mirrors:** `version_files` entries with `key` (and an
+  optional `parse_regex`) beside regex mirrors — a global mechanism the
+  domains consume.
+- **core/6 — the domain engine:** slug selection, per-domain bump and
+  catch-up, first-mirror-is-source semantics.
+- **cli/4 — the surface:** the `--json` `domains[]` section and the
+  symmetric `--check`.
+- **planning/1** carried this spec, the registry carve and the sprint plan —
+  the first task of the sprint is planning the sprint.
 
 ## Relation to sprint 1 (operation reliability)
 
-The stabilization sprint is not a detour from this epic — three of its cards
-lay the epic's rails:
-
-- **core/4** (cannot-verify semantics) writes invariants every future domain
-  inherits;
-- **cli/3** (config transparency) builds the effective-source report in a
-  domain-keyed shape, so domains extend a map instead of rewriting a
-  mechanism;
-- **submodule/2** (edge contract) locks the "git index is the truth"
-  discipline that domain selection itself runs on.
-
-Sprint 1 ships first; the detailed spec of this document follows, then the
-implementation sprint gets carved from it.
+The stabilization sprint laid this epic's rails: **core/4** (cannot-verify
+semantics) wrote the invariants every domain inherits; **cli/3** (config
+transparency) built the effective-source report in a domain-keyed shape;
+**submodule/2** (edge contract) locked the "git index is the truth"
+discipline that domain selection runs on.

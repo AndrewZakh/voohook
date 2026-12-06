@@ -36,7 +36,7 @@ branch_flow:
     bump: minor
 
   - name: tech
-    regex: '^(tech|chore|docs|ci|registry)/'
+    regex: '^(tech|chore|docs|ci|registry|planning)/'
     target: main
     policy: ignore
 
