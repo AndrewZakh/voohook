@@ -41,6 +41,14 @@ tasks:
         path gets an explicit documented outcome, none silent; merge-queue
         scenario
       story_points: 2
+    - id: 5
+      summary: key-mirrors — version_files entries with key+parse_regex
+        (YAML-key mirrors beside regex mirrors, global mechanism)
+      story_points: 2
+    - id: 6
+      summary: the domain engine — branch-slug selection, per-domain bump
+        and catch-up, first-mirror-is-source semantics
+      story_points: 4
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
