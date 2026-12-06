@@ -92,6 +92,7 @@ mirrors are absolute — a mirror ahead of the master is dragged back.
 | `policy` | yes | `increment` \| `keep` \| `ignore` |
 | `bump` | for `increment` | the `parse_regex` group to increment |
 | `reset_lower_parts` | no (false) | zero out the numeric groups to the right of the bumped one |
+| `newest` | no (false) | several remote branches matching `regex` resolve to the newest (natural order: release-s9 < release-s10) instead of the ambiguity error — the moving integration branch |
 
 Combination rules (checked by the validator): `protected` ⇒ `policy: keep` and no `bump`;
 non-protected ⇒ `policy ∈ {increment, ignore}` and `target` set; `increment` ⇒ `bump`

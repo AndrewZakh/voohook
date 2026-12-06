@@ -122,18 +122,27 @@ def _check_result(result, cfg: AppConfig) -> int:
         )
         return EXIT_BLOCKED
     if result.would_change:
+        domain_lines = [
+            f"voohook: version check failed: domain {domain.name} must be "
+            f"{domain.version if domain.version is not None else domain.base} "
+            "(run the pre-commit hook and commit again)"
+            for domain in result.domains
+            if domain.files
+        ]
         if result.version is not None:
             print(
                 f"voohook: version check failed: {cfg.version.file} must be "
                 f"{result.version} (run the pre-commit hook and commit again)",
                 file=sys.stderr,
             )
-        else:
+        elif not domain_lines:
             print(
                 f"voohook: version check failed: version_files mirror(s) must be "
                 f"{result.reference} (run the pre-commit hook and commit again)",
                 file=sys.stderr,
             )
+        for line in domain_lines:
+            print(line, file=sys.stderr)
         return EXIT_BLOCKED
     log.info("voohook: version check passed")
     return EXIT_OK

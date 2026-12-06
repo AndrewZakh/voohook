@@ -20,7 +20,13 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..core import git as gittools
-from .config import AppConfig, VersionFileConfig
+from .config import AppConfig, DomainConfig, VersionFileConfig
+from .domains import (
+    DomainResult,
+    entry_value_at_ref,
+    entry_value_in_worktree,
+    select_domains,
+)
 from .flow import INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
 from .versions import RegexVersion, VersionError, VersionSpec
 from .yamlfile import VersionFileError, read_key, write_key
@@ -47,6 +53,7 @@ class HookResult:
     policy: Optional[str] = None
     mirrors: List[str] = field(default_factory=list)
     reference: Optional[RegexVersion] = None  # the version mirrors are synced to
+    domains: List[DomainResult] = field(default_factory=list)
     changed: bool = False
     dry_run: bool = False
     skipped: bool = False
@@ -168,9 +175,27 @@ def run_hook(
     reference = new_version if new_version is not None else local_version
     mirrored: List[str] = []
     if reference is not None and cfg.version_files:
-        mirrored = _mirror_files(root, cfg, reference, dry_run=dry_run)
+        mirrored = _sync_entries(root, cfg, cfg.version_files, reference, dry_run)
 
-    if new_version is None and not mirrored:
+    # The domains ride the same commit. The slug selects domains on work
+    # branches (increment classes); the convergence classes (keep/ignore)
+    # touch every declared domain — the integration branch catches up the
+    # whole manifest, and its name carries no service slugs (D2/D5).
+    domain_results: List[DomainResult] = []
+    domain_files: List[str] = []
+    if cfg.domains:
+        if cls.policy == INCREMENT:
+            selected = select_domains(branch, cfg.domains)
+        else:
+            selected = cfg.domains
+        for domain in selected:
+            domain_result = _run_domain(root, cfg, cls, target_branch, domain, branch, dry_run)
+            domain_results.append(domain_result)
+            for rel_path in domain_result.files:
+                if rel_path not in domain_files:
+                    domain_files.append(rel_path)
+
+    if new_version is None and not mirrored and not domain_files:
         return HookResult(
             branch,
             cls.name,
@@ -180,6 +205,7 @@ def run_hook(
             policy=cls.policy,
             mirrors=mirrored,
             reference=reference,
+            domains=domain_results,
             changed=False,
             dry_run=dry_run,
         )
@@ -213,6 +239,7 @@ def run_hook(
             policy=cls.policy,
             mirrors=mirrored,
             reference=reference,
+            domains=domain_results,
             changed=False,
             dry_run=True,
             would_change=True,
@@ -237,7 +264,7 @@ def run_hook(
                 )
             log.debug("staged %s", cfg.version.file)
     if cfg.hooks.auto_stage:
-        for rel_path in mirrored:
+        for rel_path in [*mirrored, *domain_files]:
             gittools.stage(root, rel_path)
             log.debug("staged %s", rel_path)
     return HookResult(
@@ -249,18 +276,152 @@ def run_hook(
         policy=cls.policy,
         mirrors=mirrored,
         reference=reference,
+        domains=domain_results,
         changed=True,
     )
 
 
-def _mirror_files(
-    root: Path, cfg: AppConfig, reference: RegexVersion, dry_run: bool
+def _run_domain(
+    root: Path,
+    cfg: AppConfig,
+    cls: BranchClass,
+    target_branch: Optional[str],
+    domain: DomainConfig,
+    branch: str,
+    dry_run: bool,
+) -> DomainResult:
+    """One selected domain: policy, bump, catch-up, mirror sync (D2–D5).
+
+    The live base comes from the domain's source of truth (the FIRST
+    version_files entry) at the resolved target ref; a repository that has
+    not declared the key on the target yet falls back to the working tree
+    (first adoption); neither existing is an error — the truth cannot be
+    guessed. The no-downgrade rule and coalescing apply per domain.
+    """
+    master_regex = cfg.version.parse_regex
+    first = domain.version_files[0]
+
+    base: Optional[RegexVersion] = None
+    if target_branch is not None:
+        try:
+            base = entry_value_at_ref(
+                root, f"{cfg.git.remote}/{target_branch}", first, master_regex
+            )
+        except (VersionError, VersionFileError) as exc:
+            raise HookError(
+                f"domain {domain.name}: cannot read the base in "
+                f"{cfg.git.remote}/{target_branch}: {exc}"
+            ) from exc
+    try:
+        local = entry_value_in_worktree(root, first, master_regex)
+    except (VersionError, VersionFileError) as exc:
+        raise HookError(
+            f"domain {domain.name}: cannot read its source of truth "
+            f"({first.file if first.key is not None else first.path}): {exc}"
+        ) from exc
+    if base is None:
+        base = local  # first adoption: the local source of truth is the base
+    if base is None:
+        if cls.policy == INCREMENT:
+            raise HookError(
+                f"domain {domain.name}: no value for its source of truth "
+                f"({first.file if first.key is not None else first.path}) in "
+                f"{cfg.git.remote}/{target_branch} nor the working tree — "
+                "declare it before the domain can bump"
+            )
+        # convergence with nothing to converge: the declared domain has no
+        # value anywhere yet — not an error, the manifest simply cannot drift
+        log.info(
+            "voohook: domain %s: no value for its source of truth (%s) in "
+            "%s/%s nor the working tree — nothing to converge, skipped",
+            domain.name,
+            first.file if first.key is not None else first.path,
+            cfg.git.remote,
+            target_branch,
+        )
+        return DomainResult(name=domain.name)
+
+    kind = domain.bump or (cls.bump if cls.policy == INCREMENT else None)
+    new_value = _apply_domain_policy(cls, domain, base, local, kind)
+
+    result = DomainResult(
+        name=domain.name, bump=kind, base=base, local=local, version=new_value
+    )
+    reference = new_value if new_value is not None else local
+    if reference is not None:
+        result.files = _sync_entries(root, cfg, domain.version_files, reference, dry_run)
+
+    old_label = str(local) if local is not None else "<none>"
+    if new_value is not None:
+        log.info(
+            "%svoohook: %s: domain %s: %s -> %s%s",
+            "[dry-run] " if dry_run else "",
+            branch,
+            domain.name,
+            old_label,
+            new_value,
+            f" (bump {kind})" if kind else "",
+        )
+    elif result.files:
+        log.info(
+            "%svoohook: %s: domain %s keeps %s (%d mirror(s) synced)",
+            "[dry-run] " if dry_run else "",
+            branch,
+            domain.name,
+            old_label,
+            len(result.files),
+        )
+    return result
+
+
+def _apply_domain_policy(
+    cls: BranchClass,
+    domain: DomainConfig,
+    base: RegexVersion,
+    local: Optional[RegexVersion],
+    kind: Optional[str],
+) -> Optional[RegexVersion]:
+    """The class policy instantiated for one domain (mirrors the product)."""
+    if cls.policy == KEEP:
+        if local is None or local.compare(base) < 0:
+            return base  # per-domain catch-up, e.g. on the integration branch
+        return None
+    if cls.policy == INCREMENT:
+        assert kind is not None
+        try:
+            new_value = base.bump(kind, reset_lower=cls.reset_lower_parts)
+        except VersionError as exc:
+            raise HookError(
+                f"domain {domain.name}: cannot bump {kind!r} of {base}: {exc}"
+            ) from exc
+        if local is not None and new_value.compare(local) <= 0:
+            log.info(
+                "voohook: domain %s: %s already >= computed %s, nothing to do",
+                domain.name,
+                local,
+                new_value,
+            )
+            return None
+        return new_value
+    # IGNORE: force the target's version
+    if local == base:
+        return None
+    return base
+
+
+def _sync_entries(
+    root: Path,
+    cfg: AppConfig,
+    entries: List[VersionFileConfig],
+    reference: RegexVersion,
+    dry_run: bool,
 ) -> List[str]:
-    """Mirror the reference version into every cfg.version_files entry.
+    """Sync a list of mirror entries (the product's or one domain's) to the
+    reference version.
 
     Two mirror forms share one reference. Text mirrors: entry regexes are
     compiled with re.MULTILINE (anchors bind per line) and their named
-    groups — a subset of version.parse_regex groups, enforced by the
+    groups — a subset of the reference's spec groups, enforced by the
     validator — are replaced by the reference version's group values; the
     first match is bumped unless replace_all is set, and more than one match
     produces a warning. Key mirrors: a yq-style key in a YAML file, read and
@@ -272,7 +433,7 @@ def _mirror_files(
     have been), each once even when several mirrors share a file.
     """
     changed: List[str] = []
-    for entry in cfg.version_files:
+    for entry in entries:
         if entry.key is not None:
             written = _mirror_key(root, cfg, entry, reference, dry_run)
         else:

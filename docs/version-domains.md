@@ -101,10 +101,11 @@ config.
   kind, the slug decides the domains — no new mechanism.
 - *`release-s{n}`:* protected, `policy: keep` — like main. A domain that
   missed the train catches up on the integration branch: per-domain
-  catch-up, the same convergence the product version already has. `{n}`
-  resolves to the newest existing `release-s*` — a solved problem borrowed
-  from [jearless](https://github.com/AndrewZakh/jearless)
-  (`integration_ref`, tooling/66), not reinvented.
+  catch-up, the same convergence the product version already has. Several
+  coexisting integration branches resolve to the newest — the class flag
+  `newest: true` (natural order, release-s9 < release-s10), the recipe
+  jearless solved as `integration_ref` (tooling/66), borrowed, not
+  reinvented.
 
 **D6 — dependencies are a non-goal.** No propagation: when poller consumes
 csvsink's contract, poller's author decides whether poller re-declares a
@@ -134,7 +135,8 @@ core/6 (the engine):
 version: v1.0.0                    # the product master
 branch_flow:                       # trunk, feature, hotfix, integration …
   - name: integration
-    regex: '^release-s\d+$'        # {n} resolves to the newest existing
+    regex: '^release-s\d+$'        # the moving train: release-s3, release-s4…
+    newest: true                   # several existing resolve to the newest
     protected: true
     policy: keep
   # …
