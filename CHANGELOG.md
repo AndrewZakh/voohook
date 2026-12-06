@@ -11,6 +11,100 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.15.0] — 2026-12-06
+
+### Added
+- **Windows in CI** (sprint 2's carry-over): the `windows-latest` leg ran
+  on every push — and its first run found two real cross-platform bugs,
+  both fixed: `_git` now catches the `OSError` family (Windows raises
+  `NotADirectoryError`, not `FileNotFoundError`, for an invalid cwd), and
+  the offline tests delete their scratch git remotes via a robust rmtree
+  (git marks loose object files read-only on Windows).
+
+## [0.14.0] — 2026-12-06
+
+### Added
+- `--json` grows a `domains[]` section (name, current, next, base_version,
+  bump, files, would_change) — data, not policy; the payload contract is
+  documented in the README. `--check` is symmetric: any level that would
+  bump exits 1.
+
+## [0.13.0] — 2026-12-06
+
+### Added
+- **The domain engine** (the decided contract, D1–D5): branch-slug
+  selection on work branches, whole-manifest convergence on keep/ignore
+  classes, per-domain bump and catch-up with no-downgrade,
+  first-mirror-is-source, per-domain `version_files`, `bump: inherited`
+  with explicit overrides. `BranchClass.newest: true` resolves several
+  matching integration branches to the newest (natural order) — the moving
+  `release-s{n}` train.
+
+## [0.12.0] — 2026-12-06
+
+### Added
+- **Key-mirrors**: `version_files` entries of `{file, key, parse_regex}`
+  beside the regex form — a yq-style key in a YAML file, written the same
+  comment-preserving way the master itself is; an optional per-entry
+  `parse_regex` re-decomposes the mirror's format.
+
+## [0.11.0] — 2026-12-04
+
+### Added
+- Hook runtime diagnostics: generated hooks carry a `command -v` guard —
+  a missing `voohook` on PATH now produces a readable diagnosis and exit 2
+  instead of a bare "command not found" (the IDE reality).
+
+## [0.10.0] — 2026-12-04
+
+### Added
+- Config transparency: a legacy config shadowing the unified `voohook.yml`
+  for a domain now warns (when it carries that domain's keys), and the
+  effective source per domain is reported at debug level.
+
+## [0.9.0] — 2026-12-04
+
+### Added
+- The "cannot verify ≠ success" audit, locked with tests: an unreachable
+  remote blocks the version bump (exit 1, the failed git command named);
+  the offline pre-push fails open but loudly; sequential features coalesce
+  on landing. README section included.
+
+## [0.8.0] — 2026-12-04
+
+### Added
+- The submodule edge contract: a `.gitmodules`-orphan (index gitlink not
+  pinned) warns even with an empty pins section; unstaged `env.yml` edits
+  ride the bump with a warning. README: "The edge contract" table.
+
+## [0.7.0] — 2026-12-04
+
+### Added
+- `install.sh` idempotency: the `# installed by voohook` marker, backup
+  protection (a foreign hook with an existing `.bak` refuses without
+  `--force`), and `--uninstall` that restores what was there before.
+
+## [0.6.0] — 2026-12-03
+
+### Added
+- The unified **`voohook.yml`** as a strictly additive third config
+  source: a plain-string `version:` makes that file the master; legacy
+  names still win, `env.yml` still wins for pins — adopting the unified
+  file never changes behavior.
+
+## [0.5.0] — 2026-12-03
+
+### Added
+- `scripts/demo.sh` — the disposable two-developer sandbox (version +
+  submodule, six scenarios), ported to the umbrella.
+
+## [0.4.0] — 2026-12-02
+
+### Added
+- CI examples for consumers (`ci/` — GitHub Actions and GitLab, version
+  and submodule validators) and the self-validation workflow: voohook
+  checks itself on every PR.
+
 ## [0.3.0] — 2026-12-02
 
 ### Changed
