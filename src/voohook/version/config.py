@@ -128,16 +128,25 @@ class HookSettings:
 
 @dataclass
 class VersionFileConfig:
-    """A text file that mirrors the master version (see :class:`VersionConfig`).
+    """A file that mirrors the master version (see :class:`VersionConfig`).
 
-    The entry regex is matched with re.MULTILINE; its named groups (which must
-    be a subset of version.parse_regex groups) are replaced by the new
-    version's group values. The first match is bumped unless replace_all.
+    Two mutually exclusive forms:
+
+    * a text mirror — ``path`` + ``regex``: the regex is matched with
+      re.MULTILINE; its named groups (which must be a subset of
+      version.parse_regex groups) are replaced by the new version's group
+      values. The first match is bumped unless replace_all.
+    * a key mirror — ``file`` + ``key`` (+ an optional ``parse_regex``
+      override): a yq-style key in a YAML file, read and written the same
+      comment-preserving way the master itself is.
     """
 
-    path: str
-    regex: str
+    path: Optional[str] = None
+    regex: Optional[str] = None
     replace_all: bool = False
+    file: Optional[str] = None
+    key: Optional[str] = None
+    parse_regex: Optional[str] = None
 
 
 @dataclass
@@ -384,13 +393,59 @@ def _validate_version_files(
     """Mirror regex groups must match the master groups by name."""
     parse_groups = set(spec.group_names)
     for index, entry in enumerate(entries):
-        require_non_empty_str(entry.path, f"version_files[{index}].path", where)
-        require_regex(entry.regex, f"version_files[{index}].regex", where)
-        require_bool(entry.replace_all, f"version_files[{index}].replace_all", where)
+        label = f"version_files[{index}]"
+        if entry.file is not None or entry.key is not None:
+            _validate_key_mirror(entry, label, parse_groups, where)
+            continue
+        require_non_empty_str(entry.path, f"{label}.path", where)
+        require_regex(entry.regex, f"{label}.regex", where)
+        require_bool(entry.replace_all, f"{label}.replace_all", where)
+        if entry.parse_regex is not None:
+            raise ConfigError(
+                f"{where}: {label}.parse_regex: only key mirrors (file+key) "
+                "take a parse_regex"
+            )
         extra = set(re.compile(entry.regex).groupindex) - parse_groups
         if extra:
             raise ConfigError(
-                f"{where}: version_files[{index}].regex: group(s) {', '.join(sorted(extra))} "
+                f"{where}: {label}.regex: group(s) {', '.join(sorted(extra))} "
                 f"are not named groups of version.parse_regex; mirror groups must match "
                 f"the master groups by name"
             )
+
+
+def _validate_key_mirror(
+    entry: VersionFileConfig, label: str, parse_groups: set, where: str
+) -> None:
+    """The key-mirror form: file + key (+ parse_regex), nothing else."""
+    for option in ("path", "regex"):
+        if getattr(entry, option) is not None:
+            raise ConfigError(
+                f"{where}: {label}.{option}: a key mirror (file+key) cannot take "
+                f"{option} — the two mirror forms are mutually exclusive"
+            )
+    if entry.replace_all:
+        raise ConfigError(
+            f"{where}: {label}.replace_all: a YAML key is unique — "
+            "replace_all is a text-mirror option"
+        )
+    require_non_empty_str(entry.file, f"{label}.file", where)
+    require_non_empty_str(entry.key, f"{label}.key", where)
+    try:
+        parse_path(entry.key)
+    except PathError as exc:
+        raise ConfigError(f"{where}: {label}.key: {exc}") from exc
+    if entry.parse_regex is None:
+        return
+    require_non_empty_str(entry.parse_regex, f"{label}.parse_regex", where)
+    try:
+        mirror_spec = VersionSpec(entry.parse_regex)
+    except VersionError as exc:
+        raise ConfigError(f"{where}: {label}.parse_regex: {exc}") from exc
+    extra = set(mirror_spec.group_names) - parse_groups
+    if extra:
+        raise ConfigError(
+            f"{where}: {label}.parse_regex: group(s) {', '.join(sorted(extra))} "
+            f"are not named groups of version.parse_regex; mirror groups must match "
+            f"the master groups by name"
+        )

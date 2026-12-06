@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..core import git as gittools
-from .config import AppConfig
+from .config import AppConfig, VersionFileConfig
 from .flow import INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
 from .versions import RegexVersion, VersionError, VersionSpec
 from .yamlfile import VersionFileError, read_key, write_key
@@ -258,57 +258,110 @@ def _mirror_files(
 ) -> List[str]:
     """Mirror the reference version into every cfg.version_files entry.
 
-    Entry regexes are compiled with re.MULTILINE (anchors bind per line) and
-    their named groups — a subset of version.parse_regex groups, enforced by
-    the validator — are replaced by the reference version's group values.
-    The first match is bumped unless replace_all is set; more than one match
-    produces a warning. Missing files are skipped, a file without a single
-    match is a HookError. Returns the paths that were written (or, in
-    dry-run, would have been).
+    Two mirror forms share one reference. Text mirrors: entry regexes are
+    compiled with re.MULTILINE (anchors bind per line) and their named
+    groups — a subset of version.parse_regex groups, enforced by the
+    validator — are replaced by the reference version's group values; the
+    first match is bumped unless replace_all is set, and more than one match
+    produces a warning. Key mirrors: a yq-style key in a YAML file, read and
+    written the same comment-preserving way the master itself is (an
+    optional per-entry parse_regex re-decomposes the mirror's format).
+    Missing files are skipped; a text file without a single match, a YAML
+    file without the key, or a value the mirror spec cannot parse are
+    HookErrors. Returns the paths that were written (or, in dry-run, would
+    have been), each once even when several mirrors share a file.
     """
     changed: List[str] = []
     for entry in cfg.version_files:
-        path = root / entry.path
-        if not path.exists():
-            log.debug("version file %s does not exist — skipped", entry.path)
-            continue
-        pattern = re.compile(entry.regex, re.MULTILINE)
-        text = path.read_text(encoding="utf-8")
-        matches = list(pattern.finditer(text))
-        if not matches:
-            raise HookError(
-                f"{entry.path}: no match for version_files regex {entry.regex!r}"
-            )
-        if len(matches) > 1 and not entry.replace_all:
-            log.warning(
-                "%d matches for %s — bumping the first; set replace_all: true to sync all",
-                len(matches),
-                entry.path,
-            )
-
-        def _splice(match: re.Match) -> str:
-            replaced = match.group(0)
-            base = match.start()
-            spans = sorted(
-                (
-                    (match.start(name) - base, match.end(name) - base, reference.group(name))
-                    for name in pattern.groupindex
-                ),
-                key=lambda item: item[0],
-                reverse=True,
-            )
-            for start, end, value in spans:
-                if value is not None:
-                    replaced = replaced[:start] + value + replaced[end:]
-            return replaced
-
-        new_text = pattern.sub(_splice, text, count=0 if entry.replace_all else 1)
-        if new_text == text:
-            continue
-        changed.append(entry.path)
-        if not dry_run:
-            path.write_text(new_text, encoding="utf-8")
+        if entry.key is not None:
+            written = _mirror_key(root, cfg, entry, reference, dry_run)
+        else:
+            written = _mirror_text(root, entry, reference, dry_run)
+        if written is not None and written not in changed:
+            changed.append(written)
     return changed
+
+
+def _mirror_text(
+    root: Path, entry: VersionFileConfig, reference: RegexVersion, dry_run: bool
+) -> Optional[str]:
+    path = root / entry.path
+    if not path.exists():
+        log.debug("version file %s does not exist — skipped", entry.path)
+        return None
+    pattern = re.compile(entry.regex, re.MULTILINE)
+    text = path.read_text(encoding="utf-8")
+    matches = list(pattern.finditer(text))
+    if not matches:
+        raise HookError(
+            f"{entry.path}: no match for version_files regex {entry.regex!r}"
+        )
+    if len(matches) > 1 and not entry.replace_all:
+        log.warning(
+            "%d matches for %s — bumping the first; set replace_all: true to sync all",
+            len(matches),
+            entry.path,
+        )
+    new_text = pattern.sub(
+        lambda match: _splice_match(match, reference), text, count=0 if entry.replace_all else 1
+    )
+    if new_text == text:
+        return None
+    if not dry_run:
+        path.write_text(new_text, encoding="utf-8")
+    return entry.path
+
+
+def _mirror_key(
+    root: Path, cfg: AppConfig, entry: VersionFileConfig, reference: RegexVersion, dry_run: bool
+) -> Optional[str]:
+    """The key-mirror form: the yq-style key in a YAML file."""
+    path = root / entry.file
+    if not path.exists():
+        log.debug("version file %s does not exist — skipped", entry.file)
+        return None
+    text = path.read_text(encoding="utf-8")
+    try:
+        value = read_key(text, entry.key)
+    except VersionFileError as exc:
+        raise HookError(f"{entry.file}: {exc}") from exc
+    if value is None:
+        raise HookError(
+            f"{entry.file}: no value at key {entry.key!r} for the version_files mirror"
+        )
+    spec = VersionSpec(entry.parse_regex or cfg.version.parse_regex)
+    try:
+        current = spec.parse(value)
+    except VersionError as exc:
+        raise HookError(f"{entry.file}: key {entry.key!r}: {exc}") from exc
+    new_value = _splice_match(current.match, reference)
+    if new_value == value:
+        return None
+    try:
+        new_text = write_key(text, entry.key, new_value)
+    except VersionFileError as exc:
+        raise HookError(f"cannot update {entry.key!r} in {entry.file}: {exc}") from exc
+    if not dry_run:
+        path.write_text(new_text, encoding="utf-8")
+    return entry.file
+
+
+def _splice_match(match: re.Match, reference: RegexVersion) -> str:
+    """Replace the match's named groups with the reference version's values."""
+    replaced = match.group(0)
+    base = match.start()
+    spans = sorted(
+        (
+            (match.start(name) - base, match.end(name) - base, reference.group(name))
+            for name in match.re.groupindex
+        ),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    for start, end, value in spans:
+        if value is not None:
+            replaced = replaced[:start] + value + replaced[end:]
+    return replaced
 
 
 def _resolve_base(

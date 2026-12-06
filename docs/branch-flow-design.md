@@ -64,11 +64,16 @@ Trunk-based — the same without the `staging` class (feature.target: main).
 above stays as the GitFlow illustration. Discussed and agreed on 2026-11-06: the
 majority of GitHub-hosted projects are trunk-based, so zero-config must match them.
 
-**`version_files`** — an optional list of mirrors of the master version:
-entries of `{path, regex, replace_all}`. Entry regexes run with re.MULTILINE; their
-named groups must be a subset of parse_regex groups and receive the new values
-spliced in. First match by default (warning on more), `replace_all: true` syncs
-all. Missing files are skipped, a no-match in an existing file is a HookError;
+**`version_files`** — an optional list of mirrors of the master version, in two
+mutually exclusive forms. A text mirror: `{path, regex, replace_all}` — entry regexes
+run with re.MULTILINE; their named groups must be a subset of parse_regex groups and
+receive the new values spliced in; first match by default (warning on more),
+`replace_all: true` syncs all. A key mirror: `{file, key, parse_regex}` — a yq-style
+key in a YAML file (e.g. `app.build.version`), read and written the same
+comment-preserving way the master itself is; an optional per-entry `parse_regex`
+re-decomposes the mirror's format (a `v`-less mirror beside a `v`-prefixed master),
+its groups under the same subset rule. Missing files are skipped; a no-match in an
+existing file, a missing key, or a value the mirror spec cannot parse are HookErrors;
 mirrors are absolute — a mirror ahead of the master is dragged back.
 
 **Removed:** `git.protected_branch`, the entire `bump` section (`rules`,
