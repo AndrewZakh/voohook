@@ -12,5 +12,5 @@ submodule-check:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH =~ /^(master|main|dev|development|staging)$/
   script:
-    - pip install --quiet voohook
+    - pip install --quiet "voohook==0.15.0"
     - voohook submodule --check
