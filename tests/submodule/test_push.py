@@ -6,6 +6,8 @@ import io
 import sys
 from pathlib import Path
 
+import pytest
+
 from voohook.submodule.cli import main
 
 from .conftest import SUB_FOLDER
@@ -123,6 +125,11 @@ def test_cli_push_on_error_warn_allows(repo, monkeypatch, capsys):
     assert "on_error=warn" in capsys.readouterr().err
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="the live /bin/sh hook plumbing is POSIX; the --push flow itself "
+    "is covered by the CLI tests on every platform",
+)
 def test_real_git_push_blocked_then_fixed(repo, git):
     hook = git("rev-parse", "--git-path", "hooks/pre-push", cwd=repo.work).stdout.strip()
     hook_path = Path(hook) if Path(hook).is_absolute() else repo.work / hook

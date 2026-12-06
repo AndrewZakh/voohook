@@ -3,13 +3,24 @@
 The installer is idempotent: it recognizes its own hooks (the marker line),
 never overwrites the original backup without --force, and --uninstall
 restores what was there before. The scenarios come verbatim from the
-external review (P0: re-install must not clobber the user's hook)."""
+external review (P0: re-install must not clobber the user's hook).
+
+POSIX only: the script is a shell installer (executed via its shebang).
+On Windows the install story is pip + the pre-commit framework — the
+platform-neutral surface (infra/7 triage)."""
 
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="install.sh is the POSIX installer"
+)
 
 SCRIPTS = Path(__file__).resolve().parent.parent.parent / "scripts"
 USER_HOOK = "#!/bin/sh\necho old hook\n"
