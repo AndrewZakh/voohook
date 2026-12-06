@@ -191,3 +191,23 @@ tasks:
       summary: sprint 3 planning — the adoption recipe doc, the registry
         carve, the sprint plan
       story_points: 2
+  adoption:
+    - id: 1
+      summary: milkcow flips to voohook — config-compatible swap of the
+        frozen avh consumer
+      story_points: 1
+    - id: 2
+      summary: devops flips to voohook — the second Macromer tree leaves
+        the frozen parent
+      story_points: 1
+    - id: 3
+      summary: jearless flips to voohook — the owl versions the hedgehog
+      story_points: 1
+    - id: 4
+      summary: the Macroscada pilot — the domain config sketch under
+        csvsink, the friction logged
+      story_points: 3
+    - id: 5
+      summary: the 1.0.0 decision — freeze the config and json contract on
+        fresh adoption scars
+      story_points: 1
