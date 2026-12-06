@@ -15,6 +15,8 @@ import yaml
 from voohook.version import AppConfig, HookError, run_hook
 from voohook.version.flow import BranchClass
 
+from .._rmtree import robust_rmtree
+
 
 def read_version(repo: Path) -> str:
     return yaml.safe_load((repo / "env.yml").read_text())["version"]
@@ -564,9 +566,9 @@ def test_unreachable_remote_blocks_the_bump(repo, git):
     # the bump kind depends on data we cannot fetch, so the hook blocks
     git("checkout", "-b", "feature/offline", cwd=repo)
     stage_change(git, repo)
-    import shutil
-
-    shutil.rmtree(repo.parent / "origin.git")
+    # git's object files are read-only on Windows — the robust rmtree
+    # clears the bit before deleting the remote
+    robust_rmtree(repo.parent / "origin.git")
     from voohook.core.git import GitError
 
     # at the hook level the raw GitError propagates; the CLI maps it to
