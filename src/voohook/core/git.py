@@ -21,8 +21,11 @@ def _git(args: Sequence[str], cwd: Path) -> subprocess.CompletedProcess:
         return subprocess.run(
             ["git", *args], cwd=str(cwd), capture_output=True, text=True
         )
-    except FileNotFoundError as exc:  # pragma: no cover - git is virtually always there
-        raise GitError("git executable not found") from exc
+    except OSError as exc:
+        # FileNotFoundError: the git executable is missing; on Windows an
+        # invalid cwd raises NotADirectoryError instead — same family, same
+        # verdict: git could not run (infra/7 triage)
+        raise GitError(f"git could not run: {exc}") from exc
 
 
 def git(args: Sequence[str], cwd: Path) -> str:

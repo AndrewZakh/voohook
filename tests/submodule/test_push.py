@@ -10,6 +10,7 @@ import pytest
 
 from voohook.submodule.cli import main
 
+from .._rmtree import robust_rmtree
 from .conftest import SUB_FOLDER
 
 
@@ -158,12 +159,12 @@ def test_real_git_push_blocked_then_fixed(repo, git):
 def test_push_offline_unknown_sha_fails_open_with_warning(repo, git, capsys):
     # offline + a sha the local submodule does not know: "cannot determine"
     # is a warning with the folder and sha named — fail open, but loudly
-    import shutil
-
     fake = "1234567890abcdef1234567890abcdef12345678"
     git("update-index", "--cacheinfo", f"160000,{fake},{SUB_FOLDER}", cwd=repo.work)
     git("commit", "-qm", "point the submodule at a fabricated sha", cwd=repo.work)
-    shutil.rmtree(repo.sub_origin)  # the submodule's remote is gone (offline)
+    # the submodule's remote is gone (offline); git's object files are
+    # read-only on Windows — the robust rmtree clears the bit
+    robust_rmtree(repo.sub_origin)
     result = repo.run_push_hook(repo.push_lines())
     assert result.ok  # cannot verify — fail open
     err = capsys.readouterr().err
