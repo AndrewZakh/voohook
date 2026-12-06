@@ -203,3 +203,7 @@ tasks:
       summary: the Macroscada pilot — the domain config sketch under
         csvsink, the friction logged
       story_points: 3
+    - id: 5
+      summary: the 1.0.0 decision — freeze the config and json contract on
+        fresh adoption scars
+      story_points: 1
