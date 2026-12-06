@@ -161,3 +161,8 @@ tasks:
       summary: release-tag idempotency — no-change merges stay green, the
         release and the latest tag always converge
       story_points: 2
+  planning:
+    - id: 1
+      summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
+        the task registry carve, the sprint plan'
+      story_points: 3
