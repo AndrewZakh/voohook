@@ -165,6 +165,44 @@ Ready-made jobs to copy into the target repository:
 Exit codes everywhere: `0` — fine (warnings allowed); `1` — blocked
 (the hook would rewrite / the pin diverged / unknown branch); `2` — config problems.
 
+### `--json` — data, not policy
+
+`voohook version --json` prints the full verdict on stdout (human logs stay
+on stderr) and pairs with any mode. Whatever a pipeline decides from a
+version change — build skipping, test gating, deploy scoping — it decides
+from this payload, never from voohook's policy:
+
+```json
+{
+  "action": "would-update",
+  "branch": "feature/tooling-2/csvsink_policy",
+  "branch_class": "feature",
+  "target_branch": "master",
+  "base_version": "v1.0.0",
+  "version": "v1.1.0",
+  "mirrors": ["pyproject.toml"],
+  "domains": [
+    {
+      "name": "csvsink",
+      "current": "v1.0.0",
+      "next": "v1.1.0",
+      "base_version": "v1.0.0",
+      "bump": "minor",
+      "files": ["env.yml", "services/csvsink/pyproject.toml"],
+      "would_change": true
+    }
+  ],
+  "changed": false,
+  "would_change": true,
+  "dry_run": true
+}
+```
+
+`action` is one of `update`, `would-update`, `none`, `skipped`, `error`.
+`--check` is symmetric: exit 1 whenever **any level** — the product or a
+domain — would bump. The domain contract itself:
+[docs/version-domains.md](docs/version-domains.md).
+
 ## The edge contract
 
 Messy reality, met halfway — the policies in one place:

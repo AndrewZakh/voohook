@@ -3,6 +3,8 @@ first-mirror-is-source (docs/version-domains.md, the decided contract)."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from voohook.version import AppConfig, HookError, run_hook
@@ -15,7 +17,7 @@ from voohook.version.config import (
 )
 
 # same dir as conftest/test_hook: pytest puts it on sys.path
-from .test_hook import _check, read_version, stage_change, staged_files
+from .test_hook import _check, _json_run, read_version, stage_change, staged_files
 
 NO_V_REGEX = r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$"
 SERVICE_REGEX = '^version = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"$'
@@ -283,6 +285,68 @@ def test_check_reports_a_stale_domain(repo, git):
     proc = _check(repo, "--branch", "feature/csvsink-stale")
     assert proc.returncode == 1
     assert "domain csvsink must be v1.1.0" in proc.stderr
+
+
+# --- --json domains[] (D8: data, not policy) ---
+
+
+def write_domain_config(repo) -> None:
+    (repo / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: csvsink\n"
+        "    match: csvsink\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {CSV_KEY}\n",
+        encoding="utf-8",
+    )
+
+
+def test_json_reports_domains(repo, git):
+    seed_master_domains(git, repo)
+    write_domain_config(repo)  # the CLI subprocess reads the file, not memory
+    proc = _json_run(repo, "--dry-run", "--branch", "feature/tooling-2/csvsink_policy")
+    assert proc.returncode == 0
+    payload = json.loads(proc.stdout)
+    assert payload["action"] == "would-update"
+    assert payload["version"] == "v1.3.3"
+    (domain,) = payload["domains"]
+    assert domain["name"] == "csvsink"
+    assert domain["current"] == "v1.0.0"
+    assert domain["next"] == "v1.1.0"
+    assert domain["base_version"] == "v1.0.0"
+    assert domain["bump"] == "minor"
+    assert domain["files"] == ["env.yml"]
+    assert domain["would_change"] is True
+
+
+def test_json_domains_empty_when_no_slug(repo, git):
+    seed_master_domains(git, repo)
+    write_domain_config(repo)
+    proc = _json_run(repo, "--dry-run", "--branch", "feature/login")
+    assert proc.returncode == 0
+    payload = json.loads(proc.stdout)
+    assert payload["domains"] == []
+
+
+def test_json_check_symmetric_domain_only_still_exits_1(repo, git):
+    seed_master_domains(git, repo)
+    write_domain_config(repo)
+    # the product is already where it would land; only the domain is stale
+    git("checkout", "-b", "feature/csvsink-stale", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.3.3\ndomains:\n  csvsink: v1.0.0\n  poller: v2.0.0\n",
+        encoding="utf-8",
+    )
+    proc = _json_run(repo, "--check", "--branch", "feature/csvsink-stale")
+    assert proc.returncode == 1  # any level would-bump exits 1 (D8)
+    payload = json.loads(proc.stdout)
+    assert payload["action"] == "would-update"
+    assert payload["version"] is None  # the product has nothing to write…
+    (domain,) = payload["domains"]
+    assert domain["next"] == "v1.1.0" and domain["would_change"] is True  # …the domain does
 
 
 # --- validation (exit 2, the option named) ---

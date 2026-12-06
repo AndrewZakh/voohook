@@ -167,6 +167,18 @@ def _json_payload(result) -> dict:
         "base_version": str(result.base) if result.base is not None else None,
         "version": str(result.version) if result.version is not None else None,
         "mirrors": list(result.mirrors),
+        "domains": [
+            {
+                "name": domain.name,
+                "current": str(domain.local) if domain.local is not None else None,
+                "next": str(domain.version) if domain.version is not None else None,
+                "base_version": str(domain.base) if domain.base is not None else None,
+                "bump": domain.bump,
+                "files": list(domain.files),
+                "would_change": bool(domain.files),
+            }
+            for domain in result.domains
+        ],
         "changed": bool(result.changed),
         "would_change": bool(result.would_change),
         "dry_run": bool(result.dry_run),
