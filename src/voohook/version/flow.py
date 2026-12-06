@@ -27,6 +27,9 @@ class BranchClass:
     policy: str = KEEP
     bump: Optional[str] = None
     reset_lower_parts: bool = False
+    # a moving integration branch (release-s3, release-s4…): several regex
+    # matches resolve to the newest instead of the ambiguity error
+    newest: bool = False
 
     def matches(self, branch: str) -> bool:
         return re.search(self.regex, branch) is not None
@@ -85,8 +88,17 @@ def resolve_target(
         if len(matches) == 1:
             return candidate, matches[0], []
         if len(matches) > 1:
+            if candidate.newest:
+                # the moving integration branch: release-s3 and release-s4
+                # coexist while the train rolls — target the newest one
+                return candidate, max(matches, key=_natural_key), []
             return candidate, None, matches
     return None, None, []
+
+
+def _natural_key(name: str) -> list:
+    """Sort key ordering digit runs numerically (release-s9 < release-s10)."""
+    return [int(part) if part.isdigit() else part for part in re.split(r"(\d+)", name)]
 
 
 def mermaid_graph(classes: Sequence[BranchClass]) -> str:

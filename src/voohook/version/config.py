@@ -55,7 +55,7 @@ _LEGACY_MESSAGE = (
     "branch_flow replaces protected_branch/bump.rules/ignore_branches_regex, "
     f"see {DESIGN_DOC}"
 )
-_VERSION_KEYS = {"version", "git", "branch_flow", "hooks", "version_files"}
+_VERSION_KEYS = {"version", "git", "branch_flow", "hooks", "version_files", "domains"}
 
 
 def _shadow_warning(chosen: Optional[Path], repo_root: Path) -> None:
@@ -150,11 +150,32 @@ class VersionFileConfig:
 
 
 @dataclass
+class DomainConfig:
+    """One independently-versioned component (docs/version-domains.md).
+
+    ``match`` selects the domain by branch-name slug (re.search — several
+    domains may match and all then bump; none matches = the product only).
+    ``bump`` overrides the matched branch_flow class's bump kind; the
+    default ``inherited`` takes it as-is. ``version_files`` reuses the
+    mirror forms; the FIRST entry is the domain's source of truth: the live
+    base is read from it (at the resolved target ref, falling back to the
+    working tree), it is the hand-edit channel and the no-downgrade floor,
+    and every entry is written.
+    """
+
+    name: str
+    match: str
+    bump: Optional[str] = None
+    version_files: List[VersionFileConfig] = field(default_factory=list)
+
+
+@dataclass
 class AppConfig:
     version: VersionConfig = field(default_factory=VersionConfig)
     git: GitConfig = field(default_factory=GitConfig)
     branch_flow: List[BranchClass] = field(default_factory=_default_flow)
     version_files: List[VersionFileConfig] = field(default_factory=list)
+    domains: List[DomainConfig] = field(default_factory=list)
     hooks: HookSettings = field(default_factory=HookSettings)
     source: Optional[Path] = None
 
@@ -202,6 +223,7 @@ def load_config(explicit: Optional[str], repo_root: Path) -> AppConfig:
     load_section(cfg.hooks, "hooks", raw, str(path))
     _load_flow(cfg, raw, path)
     _load_version_files(cfg, raw, path)
+    _load_domains(cfg, raw, path)
 
     # submodules/submodule_hook belong to the submodule domain; in a unified
     # voohook.yml they sit next to ours and are none of our business
@@ -211,6 +233,7 @@ def load_config(explicit: Optional[str], repo_root: Path) -> AppConfig:
         "branch_flow",
         "hooks",
         "version_files",
+        "domains",
         "submodules",
         "submodule_hook",
     }
@@ -242,24 +265,61 @@ def _load_flow(cfg: AppConfig, raw: dict, path: Path) -> None:
     cfg.branch_flow = classes
 
 
-def _load_version_files(cfg: AppConfig, raw: dict, path: Path) -> None:
-    entries_raw = raw.get("version_files")
-    if entries_raw is None:
-        return
+def _parse_mirror_entries(
+    entries_raw: object, path: Path, label: str
+) -> List[VersionFileConfig]:
+    """Shared parser for version_files lists (product-level and per-domain)."""
     if not isinstance(entries_raw, list) or not entries_raw:
-        raise ConfigError(f"{path}: version_files must be a non-empty list")
+        raise ConfigError(f"{path}: {label} must be a non-empty list")
     known = {f.name for f in fields(VersionFileConfig)}
     entries: List[VersionFileConfig] = []
     for index, item in enumerate(entries_raw):
         if not isinstance(item, dict):
-            raise ConfigError(f"{path}: version_files[{index}] must be a mapping")
+            raise ConfigError(f"{path}: {label}[{index}] must be a mapping")
         unknown = set(item) - known
         if unknown:
             raise ConfigError(
-                f"{path}: version_files[{index}]: unknown option(s): {', '.join(sorted(unknown))}"
+                f"{path}: {label}[{index}]: unknown option(s): {', '.join(sorted(unknown))}"
             )
         entries.append(VersionFileConfig(**item))
-    cfg.version_files = entries
+    return entries
+
+
+def _load_version_files(cfg: AppConfig, raw: dict, path: Path) -> None:
+    entries_raw = raw.get("version_files")
+    if entries_raw is None:
+        return
+    cfg.version_files = _parse_mirror_entries(entries_raw, path, "version_files")
+
+
+def _load_domains(cfg: AppConfig, raw: dict, path: Path) -> None:
+    domains_raw = raw.get("domains")
+    if domains_raw is None:
+        return
+    if not isinstance(domains_raw, list) or not domains_raw:
+        raise ConfigError(f"{path}: domains must be a non-empty list")
+    known = {f.name for f in fields(DomainConfig)}
+    domains: List[DomainConfig] = []
+    for index, item in enumerate(domains_raw):
+        if not isinstance(item, dict):
+            raise ConfigError(f"{path}: domains[{index}] must be a mapping")
+        unknown = set(item) - known
+        if unknown:
+            raise ConfigError(
+                f"{path}: domains[{index}]: unknown option(s): {', '.join(sorted(unknown))}"
+            )
+        if item.get("bump") == "inherited":
+            item = {**item, "bump": None}  # the explicit default == no override
+        mirror_raw = item.get("version_files")
+        if mirror_raw is not None:
+            item = {
+                **item,
+                "version_files": _parse_mirror_entries(
+                    mirror_raw, path, f"domains[{index}].version_files"
+                ),
+            }
+        domains.append(DomainConfig(**item))
+    cfg.domains = domains
 
 
 def _validate(cfg: AppConfig, path: Optional[Path]) -> None:
@@ -284,6 +344,7 @@ def _validate(cfg: AppConfig, path: Optional[Path]) -> None:
 
     _validate_flow(cfg.branch_flow, spec, where)
     _validate_version_files(cfg.version_files, spec, where)
+    _validate_domains(cfg, spec, where)
 
 
 def _validate_flow(flow: List[BranchClass], spec: VersionSpec, where: str) -> None:
@@ -307,6 +368,7 @@ def _validate_flow(flow: List[BranchClass], spec: VersionSpec, where: str) -> No
             )
         require_bool(cls.protected, f"branch_flow[{cls.name}].protected", where)
         require_bool(cls.reset_lower_parts, f"branch_flow[{cls.name}].reset_lower_parts", where)
+        require_bool(cls.newest, f"branch_flow[{cls.name}].newest", where)
         if cls.target is not None and cls.target not in names:
             raise ConfigError(
                 f"{where}: branch_flow[{cls.name}].target {cls.target!r} is not a class name"
@@ -449,3 +511,68 @@ def _validate_key_mirror(
             f"are not named groups of version.parse_regex; mirror groups must match "
             f"the master groups by name"
         )
+
+
+def _validate_domains(cfg: AppConfig, spec: VersionSpec, where: str) -> None:
+    """A domain must be able to bump and to render every mirror it declares."""
+    names = [domain.name for domain in cfg.domains]
+    for domain in cfg.domains:
+        require_non_empty_str(domain.name, "domains[].name", where)
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        raise ConfigError(f"{where}: duplicate domain names: {', '.join(duplicates)}")
+
+    for domain in cfg.domains:
+        label = f"domains[{domain.name}]"
+        require_regex(domain.match, f"{label}.match", where)
+        if not domain.version_files:
+            raise ConfigError(
+                f"{where}: {label}.version_files: a domain must declare its "
+                "source of truth (the first entry)"
+            )
+
+        # the domain's format is the FIRST entry's spec (first-mirror-is-source)
+        first = domain.version_files[0]
+        if first.key is not None:
+            if first.file == cfg.version.file and first.key == cfg.version.key:
+                raise ConfigError(
+                    f"{where}: {label}.version_files[0]: a domain's source of truth "
+                    f"must not be the product master ({cfg.version.file}:{cfg.version.key})"
+                )
+            pattern = first.parse_regex or spec.pattern
+        else:
+            pattern = first.regex
+        try:
+            domain_spec = VersionSpec(pattern)
+        except VersionError as exc:
+            raise ConfigError(f"{where}: {label}.version_files[0]: {exc}") from exc
+        domain_groups = set(domain_spec.group_names)
+
+        for index, entry in enumerate(domain.version_files):
+            entry_pattern = (
+                entry.parse_regex or spec.pattern if entry.key is not None else entry.regex
+            )
+            extra = set(VersionSpec(entry_pattern).group_names) - domain_groups
+            if extra:
+                raise ConfigError(
+                    f"{where}: {label}.version_files[{index}]: group(s) "
+                    f"{', '.join(sorted(extra))} are not named groups of the domain's "
+                    f"source of truth; mirror groups must be renderable from it"
+                )
+
+        if domain.bump is not None and domain.bump not in domain_groups:
+            raise ConfigError(
+                f"{where}: {label}.bump {domain.bump!r}: the domain's source of "
+                f"truth has no group named {domain.bump!r}"
+            )
+        # the inherited case: every increment class's bump must be bumpable here
+        for cls in cfg.branch_flow:
+            if cls.policy != INCREMENT:
+                continue
+            kind = domain.bump or cls.bump
+            if kind not in domain_groups:
+                raise ConfigError(
+                    f"{where}: {label}: class {cls.name!r} bumps {kind!r} but the "
+                    "domain's source of truth has no such group; set the domain's "
+                    "bump override"
+                )
