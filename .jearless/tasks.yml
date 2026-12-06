@@ -187,3 +187,8 @@ tasks:
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
         the task registry carve, the sprint plan'
       story_points: 3
+  adoption:
+    - id: 1
+      summary: milkcow flips to voohook — config-compatible swap of the
+        frozen avh consumer
+      story_points: 1
