@@ -192,3 +192,7 @@ tasks:
       summary: milkcow flips to voohook — config-compatible swap of the
         frozen avh consumer
       story_points: 1
+    - id: 2
+      summary: devops flips to voohook — the second Macromer tree leaves
+        the frozen parent
+      story_points: 1
