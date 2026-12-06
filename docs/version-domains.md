@@ -85,6 +85,14 @@ service's `pyproject.toml`, an image-label source file. Key-mirrors are a
 global mechanism (core/5): `key` beside `regex`, available to the product
 version too.
 
+*The conflict trade-off.* A shared `domains:` block means parallel features
+for the same service touch adjacent lines — git conflicts on merge that a
+human resolves (the hook re-checks the result). When that friction bites,
+the alternative shape is per-service truth: the FIRST entry a file of the
+service's own (`services/csvsink/release.yml`), with `env.yml` carrying
+only the product version. The config already allows both; this is a
+documented choice, not a mechanism.
+
 **D4 — bumps inherit; overrides are explicit.** `bump: inherited` is the
 default: the domain inherits the bump kind of the matched `branch_flow`
 class. A domain may override (`bump: patch` on a churny service that rides
