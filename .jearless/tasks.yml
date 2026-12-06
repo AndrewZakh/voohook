@@ -98,6 +98,10 @@ tasks:
       summary: config transparency — warn when the unified file is
         shadowed by a legacy one, report the effective source per domain
       story_points: 2
+    - id: 4
+      summary: --json domains section and symmetric --check (any level
+        would-bump exits 1)
+      story_points: 2
   infra:
     - id: 1
       summary: 'install.sh (pre-commit + pre-push) and .pre-commit-hooks.yaml'
