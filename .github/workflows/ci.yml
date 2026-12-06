@@ -20,14 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
-        include:
-          # one Windows leg: the hook itself is cross-platform (pure Python
-          # + git); a full python matrix there would re-test the same surface
-          - os: windows-latest
-            python-version: "3.12"
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

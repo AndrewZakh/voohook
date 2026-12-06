@@ -62,6 +62,19 @@ Branch classes are the project's own `branch_flow` ([version-hook.yml](version-h
 - Update docs with the code: README for user-facing behavior,
   CHANGELOG for what changed.
 
+## Releases
+
+The pipeline is automatic up to the merge: a feature merge bumps `env.yml`,
+[release-tag.yml](.github/workflows/release-tag.yml) tags the version, rolls
+`latest` and opens the GitHub Release. The human part, before publishing to
+PyPI:
+
+1. Dispatch the **[CI (windows)](.github/workflows/windows.yml)** workflow
+   and let it pass — the Windows leg runs on demand (it costs ~5 minutes
+   against ~30 seconds per ubuntu leg), not on every push.
+2. `uv build && uv publish` from a clean main; verify via
+   `pypi.org/pypi/voohook/json`.
+
 ## Reporting bugs
 
 Open an issue using the bug report form — it asks for the hook output,

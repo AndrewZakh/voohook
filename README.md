@@ -53,9 +53,19 @@ reports and skips.
 Requires Python 3.11+.
 
 ```sh
-pip install git+https://github.com/AndrewZakh/voohook.git
+pip install voohook        # from PyPI
 ./scripts/install.sh   # installs .git/hooks/pre-commit and .git/hooks/pre-push
                         # idempotent: --uninstall restores what was there before
+```
+
+On Windows, skip `install.sh` (it is the POSIX installer): `pip install
+voohook` plus the [pre-commit framework](https://pre-commit.com) covers the
+same ground platform-neutrally.
+
+Or install straight from the repository:
+
+```sh
+pip install git+https://github.com/AndrewZakh/voohook.git
 ```
 
 Then:
