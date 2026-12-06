@@ -173,6 +173,10 @@ tasks:
       summary: release-tag idempotency — no-change merges stay green, the
         release and the latest tag always converge
       story_points: 2
+    - id: 4
+      summary: the PyPI wave — publish 0.15.0, pin the ci/ examples to
+        voohook==0.15.0, sync the quick start pip line
+      story_points: 2
   planning:
     - id: 1
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
