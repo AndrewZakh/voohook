@@ -235,6 +235,10 @@ bumped by `voohook version` itself. Tasks are tracked in
 [.jearless/tasks.yml](.jearless/tasks.yml); how work is organized —
 branches, cards, releases — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+The active epic — [version domains](docs/version-domains.md),
+multi-component versioning for monorepos — is decided (D1–D8) and carved
+into sprint 2.
+
 ## License
 
 Licensed under the [MIT license](LICENSE).
