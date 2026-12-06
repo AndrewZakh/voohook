@@ -199,3 +199,7 @@ tasks:
     - id: 3
       summary: jearless flips to voohook — the owl versions the hedgehog
       story_points: 1
+    - id: 4
+      summary: the Macroscada pilot — the domain config sketch under
+        csvsink, the friction logged
+      story_points: 3
