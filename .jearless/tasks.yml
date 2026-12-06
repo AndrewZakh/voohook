@@ -53,6 +53,10 @@ tasks:
       summary: version domains — top-level design doc from the Macroscada
         case (spec-first, no code)
       story_points: 2
+    - id: 3
+      summary: version domains — the decided spec (Q1-Q6 merged into the
+        design doc, config example, test matrix)
+      story_points: 2
   submodule:
     - id: 1
       summary: 'port submodule_hook onto voohook.core'
