@@ -157,6 +157,10 @@ tasks:
         quick-start note, the per-service first-mirror pattern documented
         in the spec
       story_points: 2
+    - id: 8
+      summary: the user documentation — written last, covering every case
+        the sprint learned, nothing missed
+      story_points: 2
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
