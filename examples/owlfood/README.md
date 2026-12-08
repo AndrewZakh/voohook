@@ -62,6 +62,19 @@ voohook version --dry-run --json --branch feature/whatever
 #   -> domains[]: current, next, selected_by, files, would_change
 ```
 
+## The pipeline checks
+
+[`ci/github-actions.yml`](ci/github-actions.yml) and
+[`ci/gitlab-ci.yml`](ci/gitlab-ci.yml) — the same two beats for both forges:
+
+1. **The gate** — `voohook version --check`: exit 1 whenever any level
+   (the product or a domain) would bump. A PR that forgot to run the hook
+   cannot merge.
+2. **The scope** — `voohook version --dry-run --json`: which domains
+   moved? The examples extract the `would_change` names and hand them to
+   the build/deploy jobs — rebuild, retest and redeploy only what actually
+   changed. voohook reports; the pipeline decides (D8).
+
 ## The config variants
 
 - [`voohook.yml`](../voohook.yml) — **the full house** (active): trunk flow +

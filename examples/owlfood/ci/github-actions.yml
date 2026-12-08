@@ -1,0 +1,57 @@
+# The owlfood pipeline checks — GitHub Actions flavor.
+# Two jobs: the GATE (would anything bump? exit 1) and the SCOPE (which
+# domains moved? decide from the json — data, not policy, D8).
+#
+# Copy to .github/workflows/version.yml inside your own monorepo.
+name: version
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  gate:
+    name: the version gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # pinned to the tag; once voohook 0.16.0 reaches PyPI the plain
+      # `pip install "voohook==0.16.0"` works too
+      - run: pip install --quiet "voohook @ git+https://github.com/AndrewZakh/voohook.git@v0.16.0"
+      - run: voohook version --check --branch "${{ github.head_ref || github.ref_name }}"
+
+  scope:
+    name: the changed domains
+    runs-on: ubuntu-latest
+    # the payoff: rebuild, retest and redeploy only what actually moved —
+    # read the verdict from the json, never guess from the diff
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet "voohook @ git+https://github.com/AndrewZakh/voohook.git@v0.16.0"
+      - id: domains
+        run: |
+          voohook version --dry-run --json --branch "${{ github.head_ref || github.ref_name }}" > voohook.json
+          {
+            echo "changed<<DOMAINS_EOF"
+            python3 - <<'PY'
+            import json
+            verdict = json.load(open("voohook.json"))
+            for domain in verdict["domains"]:
+                if domain["would_change"]:
+                    print(domain["name"])
+            if verdict["would_change"] and verdict["version"] is not None:
+                print("the-product-image")
+            PY
+            echo "DOMAINS_EOF"
+          } >> "$GITHUB_OUTPUT"
+      - run: |
+          echo "rebuild scope: ${{ steps.domains.outputs.changed }}"
+          # wire the scope into your build matrix / deploy job from here:
+          # strategy.matrix.service: ${{ fromJSON(steps.domains.outputs.json) }}
