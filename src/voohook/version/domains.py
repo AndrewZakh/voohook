@@ -9,15 +9,18 @@ catches domains up per domain.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from ..core import git as gittools
 from .config import DomainConfig, VersionFileConfig
 from .versions import RegexVersion, VersionSpec
 from .yamlfile import read_key
+
+log = logging.getLogger("voohook")
 
 
 @dataclass
@@ -30,11 +33,51 @@ class DomainResult:
     local: Optional[RegexVersion] = None
     version: Optional[RegexVersion] = None  # None = nothing to write
     files: List[str] = field(default_factory=list)
+    selected_by: Optional[str] = None  # "slug" | "paths" | "both" (D2b)
 
 
 def select_domains(branch: str, domains: List[DomainConfig]) -> List[DomainConfig]:
     """All domains whose slug matches the branch name (several = all bump)."""
     return [domain for domain in domains if re.search(domain.match, branch)]
+
+
+def select_by_paths(
+    domain: DomainConfig, staged: List[str]
+) -> Optional[Tuple[int, str]]:
+    """The D2b passenger channel. Every staged file is classified by the
+    FIRST trigger that matches it (any effect — an ignore rule claims its
+    files before the catch-all can); the domain fires iff at least one file
+    lands in a non-ignore rule, taking the EARLIEST fired rule's effect —
+    (trigger index, bump effect), or None when nothing fires."""
+    fired: List[int] = []
+    for path in staged:
+        for index, trigger in enumerate(domain.triggers):
+            if any(re.search(pattern, path) for pattern in trigger.paths):
+                if trigger.bump != "ignore":
+                    fired.append(index)
+                break  # first matching rule classifies the file
+    if not fired:
+        return None
+    earliest = min(fired)
+    return earliest, domain.triggers[earliest].bump
+
+
+def audit_triggers(root: Path, domains: List[DomainConfig], tracked: List[str]) -> None:
+    """The zero-match audit: an include trigger matching no tracked file
+    warns on every run — a renamed directory cannot rot silently."""
+    for domain in domains:
+        for index, trigger in enumerate(domain.triggers):
+            if trigger.bump == "ignore":
+                continue  # an exclusion matching nothing is fine
+            if any(re.search(pattern, path) for path in tracked for pattern in trigger.paths):
+                continue
+            log.warning(
+                "voohook: domain %s: trigger %d (%s) matches no tracked file "
+                "— has the service moved?",
+                domain.name,
+                index,
+                ", ".join(trigger.paths),
+            )
 
 
 def entry_spec(entry: VersionFileConfig, master_regex: str) -> VersionSpec:

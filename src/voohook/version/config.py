@@ -150,13 +150,29 @@ class VersionFileConfig:
 
 
 @dataclass
+class TriggerConfig:
+    """One path rule of a domain's triggers (D2b).
+
+    The FIRST rule whose paths match a staged file classifies it (order is
+    priority — carve-outs come before the directory catch-all). ``bump`` is
+    the effect: the kind a path-only selection takes — ``inherited`` (the
+    branch class's kind), an explicit parse-group name of the domain's
+    source of truth, or ``ignore`` (the rule carves files out entirely).
+    """
+
+    paths: List[str] = field(default_factory=list)
+    bump: str = "inherited"
+
+
+@dataclass
 class DomainConfig:
     """One independently-versioned component (docs/version-domains.md).
 
     ``match`` selects the domain by branch-name slug (re.search — several
     domains may match and all then bump; none matches = the product only).
     ``bump`` overrides the matched branch_flow class's bump kind; the
-    default ``inherited`` takes it as-is. ``version_files`` reuses the
+    default ``inherited`` takes it as-is. ``triggers`` (D2b) add selection
+    by staged paths — the passenger channel. ``version_files`` reuses the
     mirror forms; the FIRST entry is the domain's source of truth: the live
     base is read from it (at the resolved target ref, falling back to the
     working tree), it is the hand-edit channel and the no-downgrade floor,
@@ -166,6 +182,7 @@ class DomainConfig:
     name: str
     match: str
     bump: Optional[str] = None
+    triggers: List[TriggerConfig] = field(default_factory=list)
     version_files: List[VersionFileConfig] = field(default_factory=list)
 
 
@@ -310,6 +327,9 @@ def _load_domains(cfg: AppConfig, raw: dict, path: Path) -> None:
             )
         if item.get("bump") == "inherited":
             item = {**item, "bump": None}  # the explicit default == no override
+        triggers_raw = item.get("triggers")
+        if triggers_raw is not None:
+            item = {**item, "triggers": _parse_triggers(triggers_raw, path, f"domains[{index}]")}
         mirror_raw = item.get("version_files")
         if mirror_raw is not None:
             item = {
@@ -320,6 +340,23 @@ def _load_domains(cfg: AppConfig, raw: dict, path: Path) -> None:
             }
         domains.append(DomainConfig(**item))
     cfg.domains = domains
+
+
+def _parse_triggers(triggers_raw: object, path: Path, label: str) -> List[TriggerConfig]:
+    if not isinstance(triggers_raw, list) or not triggers_raw:
+        raise ConfigError(f"{path}: {label}.triggers must be a non-empty list")
+    known = {f.name for f in fields(TriggerConfig)}
+    triggers: List[TriggerConfig] = []
+    for index, item in enumerate(triggers_raw):
+        if not isinstance(item, dict):
+            raise ConfigError(f"{path}: {label}.triggers[{index}] must be a mapping")
+        unknown = set(item) - known
+        if unknown:
+            raise ConfigError(
+                f"{path}: {label}.triggers[{index}]: unknown option(s): {', '.join(sorted(unknown))}"
+            )
+        triggers.append(TriggerConfig(**item))
+    return triggers
 
 
 def _validate(cfg: AppConfig, path: Optional[Path]) -> None:
@@ -576,3 +613,62 @@ def _validate_domains(cfg: AppConfig, spec: VersionSpec, where: str) -> None:
                     "domain's source of truth has no such group; set the domain's "
                     "bump override"
                 )
+        _validate_triggers(domain, label, domain_groups, where)
+
+
+def _validate_triggers(
+    domain: DomainConfig, label: str, domain_groups: set, where: str
+) -> None:
+    """D2b: ordered path rules — compilable, bumpable, never all-ignore, and
+    an earlier rule must not swallow a later one unseen."""
+    if not domain.triggers:
+        return
+    if not any(trigger.bump != "ignore" for trigger in domain.triggers):
+        raise ConfigError(
+            f"{where}: {label}.triggers: every rule ignores — a domain must be "
+            "able to fire"
+        )
+    for index, trigger in enumerate(domain.triggers):
+        if not trigger.paths:
+            raise ConfigError(
+                f"{where}: {label}.triggers[{index}].paths: at least one path "
+                "regex is required"
+            )
+        for position, pattern in enumerate(trigger.paths):
+            require_non_empty_str(pattern, f"{label}.triggers[{index}].paths[{position}]", where)
+            require_regex(pattern, f"{label}.triggers[{index}].paths[{position}]", where)
+        if trigger.bump not in ("inherited", "ignore") and trigger.bump not in domain_groups:
+            raise ConfigError(
+                f"{where}: {label}.triggers[{index}].bump {trigger.bump!r}: the "
+                "domain's source of truth has no group named "
+                f"{trigger.bump!r}"
+            )
+    # the shadow warning — the branch_flow precedent applied to paths: an
+    # earlier rule covering the later rule's literal territory may swallow
+    # the paths that rule was written for (matching is order-dependent).
+    # The later pattern is reduced to its leading literal chunk — a pattern
+    # string is not a subject (its own ^ anchor would never match).
+    for earlier in range(len(domain.triggers)):
+        for later in range(earlier + 1, len(domain.triggers)):
+            if any(
+                re.search(before, _literal_prefix(after))
+                for before in domain.triggers[earlier].paths
+                for after in domain.triggers[later].paths
+            ):
+                log.warning(
+                    "config: %s.triggers[%d] may swallow paths meant for the "
+                    "later rule %d — carve-outs come first (matching is "
+                    "order-dependent)",
+                    label,
+                    earlier,
+                    later,
+                )
+
+
+def _literal_prefix(pattern: str) -> str:
+    """The leading literal chunk of a regex, anchors stripped."""
+    body = pattern.lstrip("^")
+    for position, char in enumerate(body):
+        if char in r"\.*+?()[]{}|$":
+            return body[:position]
+    return body

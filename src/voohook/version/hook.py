@@ -23,8 +23,10 @@ from ..core import git as gittools
 from .config import AppConfig, DomainConfig, VersionFileConfig
 from .domains import (
     DomainResult,
+    audit_triggers,
     entry_value_at_ref,
     entry_value_in_worktree,
+    select_by_paths,
     select_domains,
 )
 from .flow import INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
@@ -178,18 +180,50 @@ def run_hook(
         mirrored = _sync_entries(root, cfg, cfg.version_files, reference, dry_run)
 
     # The domains ride the same commit. The slug selects domains on work
-    # branches (increment classes); the convergence classes (keep/ignore)
+    # branches (increment classes) — and D2b adds the passenger channel:
+    # staged paths select too, each path-only selection taking the kind of
+    # its earliest fired trigger. The convergence classes (keep/ignore)
     # touch every declared domain — the integration branch catches up the
     # whole manifest, and its name carries no service slugs (D2/D5).
     domain_results: List[DomainResult] = []
     domain_files: List[str] = []
     if cfg.domains:
+        slug_matched = {
+            domain.name for domain in select_domains(branch, cfg.domains)
+        }
+        path_matched: dict = {}
+        has_triggers = any(domain.triggers for domain in cfg.domains)
+        staged: List[str] = []
+        if has_triggers:
+            staged = gittools.staged_files(root)
+            # the audit's ground truth: tracked files plus what is being
+            # committed — a brand-new service directory is not "moved"
+            audit_triggers(root, cfg.domains, [*gittools.tracked_files(root), *staged])
+        if has_triggers and cls.policy == INCREMENT:
+            for domain in cfg.domains:
+                fired = select_by_paths(domain, staged)
+                if fired is not None:
+                    path_matched[domain.name] = fired
         if cls.policy == INCREMENT:
-            selected = select_domains(branch, cfg.domains)
+            selected = [
+                domain
+                for domain in cfg.domains
+                if domain.name in slug_matched or domain.name in path_matched
+            ]
         else:
             selected = cfg.domains
         for domain in selected:
-            domain_result = _run_domain(root, cfg, cls, target_branch, domain, branch, dry_run)
+            domain_result = _run_domain(
+                root,
+                cfg,
+                cls,
+                target_branch,
+                domain,
+                branch,
+                dry_run,
+                slug=domain.name in slug_matched,
+                path_effect=path_matched.get(domain.name),
+            )
             domain_results.append(domain_result)
             for rel_path in domain_result.files:
                 if rel_path not in domain_files:
@@ -289,14 +323,19 @@ def _run_domain(
     domain: DomainConfig,
     branch: str,
     dry_run: bool,
+    slug: bool = True,
+    path_effect: Optional[Tuple[int, str]] = None,
 ) -> DomainResult:
-    """One selected domain: policy, bump, catch-up, mirror sync (D2–D5).
+    """One selected domain: policy, bump, catch-up, mirror sync (D2–D2b).
 
     The live base comes from the domain's source of truth (the FIRST
     version_files entry) at the resolved target ref; a repository that has
     not declared the key on the target yet falls back to the working tree
     (first adoption); neither existing is an error — the truth cannot be
-    guessed. The no-downgrade rule and coalescing apply per domain.
+    guessed. The no-downgrade rule and coalescing apply per domain. The
+    bump kind follows the selection source: the name declares importance
+    (slug → the class kind or the domain override); an unnamed passenger
+    (path-only) takes its earliest fired trigger's effect (D2b).
     """
     master_regex = cfg.version.parse_regex
     first = domain.version_files[0]
@@ -341,11 +380,28 @@ def _run_domain(
         )
         return DomainResult(name=domain.name)
 
-    kind = domain.bump or (cls.bump if cls.policy == INCREMENT else None)
+    if slug:
+        kind = domain.bump or (cls.bump if cls.policy == INCREMENT else None)
+        selected_by = "slug" if path_effect is None else "both"
+    else:
+        effect_index, effect = path_effect or (None, "inherited")
+        kind = cls.bump if effect == "inherited" else effect
+        selected_by = "paths"
+        log.debug(
+            "voohook: domain %s selected by trigger %s (bump %s)",
+            domain.name,
+            effect_index,
+            effect,
+        )
     new_value = _apply_domain_policy(cls, domain, base, local, kind)
 
     result = DomainResult(
-        name=domain.name, bump=kind, base=base, local=local, version=new_value
+        name=domain.name,
+        bump=kind,
+        base=base,
+        local=local,
+        version=new_value,
+        selected_by=selected_by if cls.policy == INCREMENT else None,
     )
     reference = new_value if new_value is not None else local
     if reference is not None:
