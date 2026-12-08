@@ -168,6 +168,51 @@ variants, and a walkthrough — the owl feeds the owl.
 
 Eyeball your branch lifecycle: `voohook version --graph` (Mermaid flowchart).
 
+## Version domains — one repo, many versions
+
+A monorepo of independently deployable services needs two levels of
+versions: the **product** (the manifest — `version:` in the master file)
+and each **service** (a domain). voohook bumps both from the same commit,
+and the version is the pipeline's cache key — so nothing that changed may
+silently keep an old label.
+
+- **Selection by the branch-name slug** (`match`): the name declares
+  intent — `feature/tooling-2/test_project_1_policy` bumps the product and
+  the `test_project_1` domain, whatever files the commit touches.
+- **Selection by path triggers** — ordered rules over the staged paths,
+  for everything the name cannot say:
+
+  ```yaml
+  triggers:
+    - paths: ['^services/test_project_1/(.*/)?tests/']
+      bump: ignore          # carve-outs first: tests never enter the image
+    - paths: ['^services/test_project_1/']
+      bump: inherited       # the directory catch-all
+  ```
+
+  Each staged file goes to the first matching rule; a *passenger* (work on
+  another service your branch touched) is selected by paths and takes the
+  trigger's bump kind — no magic, the config says what a path-bump means.
+- **The source of truth**: each domain's `version_files` reuse the mirror
+  forms (`file`+`key` comment-preserving, `path`+`regex` spliced); the
+  FIRST entry is the live base, the hand-edit channel and the
+  no-downgrade floor — every entry is written. A shared `domains:` block
+  in `env.yml` is the typical shape; a per-service file is the
+  conflict-free alternative.
+- **Convergence**: protected branches (main, the `release-s{n}` train with
+  `newest: true`) catch every domain up — a service that missed the train
+  converges on the integration branch.
+- **Tags stay product-only**: domains travel as container image labels,
+  stamped by the pipeline from `--json`.
+- **`--json` is data, not policy**: `domains[]` carries `selected_by`,
+  `current`, `next`, `files`, `would_change` — your pipeline decides what
+  a bump means: build skip, test gating, deploy scoping.
+
+The full contract (decisions D1–D8 with their reasons):
+[docs/version-domains.md](docs/version-domains.md). The runnable example:
+[examples/owlfood](examples/owlfood/README.md) — three services, three
+patterns, pipeline checks for GitHub and GitLab.
+
 ## CI validator
 
 Ready-made jobs to copy into the target repository:
@@ -190,7 +235,7 @@ from this payload, never from voohook's policy:
 ```json
 {
   "action": "would-update",
-  "branch": "feature/tooling-2/csvsink_policy",
+  "branch": "feature/tooling-2/test_project_1_policy",
   "branch_class": "feature",
   "target_branch": "master",
   "base_version": "v1.0.0",
@@ -198,12 +243,13 @@ from this payload, never from voohook's policy:
   "mirrors": ["pyproject.toml"],
   "domains": [
     {
-      "name": "csvsink",
+      "name": "test_project_1",
       "current": "v1.0.0",
       "next": "v1.1.0",
       "base_version": "v1.0.0",
       "bump": "minor",
-      "files": ["env.yml", "services/csvsink/pyproject.toml"],
+      "selected_by": "both",
+      "files": ["env.yml", "services/test_project_1/pyproject.toml"],
       "would_change": true
     }
   ],
