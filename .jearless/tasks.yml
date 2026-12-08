@@ -182,6 +182,10 @@ tasks:
       summary: the PyPI wave — publish 0.15.0, pin the ci/ examples to
         voohook==0.15.0, sync the quick start pip line
       story_points: 2
+    - id: 5
+      summary: the sprint release — the windows dispatch, the changelog
+        section, the PyPI publish, the verify
+      story_points: 1
   planning:
     - id: 1
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
