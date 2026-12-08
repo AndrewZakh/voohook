@@ -49,6 +49,11 @@ tasks:
       summary: the domain engine — branch-slug selection, per-domain bump
         and catch-up, first-mirror-is-source semantics
       story_points: 4
+    - id: 7
+      summary: the triggers engine — staged-file classification,
+        slug-union-path selection, shadow and zero-match audits,
+        selected_by visibility
+      story_points: 4
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
@@ -157,6 +162,19 @@ tasks:
         quick-start note, the per-service first-mirror pattern documented
         in the spec
       story_points: 2
+    - id: 6
+      summary: 'owlfood — the example monorepo: test_project_1/2/3 hello-worlds
+        with Dockerfiles, the mandatory config variants, GitLab and GitHub check
+        examples'
+      story_points: 2
+    - id: 7
+      summary: the owlfood pipeline checks — GitLab and GitHub examples
+        wired to the example monorepo
+      story_points: 1
+    - id: 8
+      summary: the user documentation — written last, covering every case
+        the sprint learned, nothing missed
+      story_points: 2
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
@@ -182,8 +200,17 @@ tasks:
       summary: the PyPI wave — publish 0.15.0, pin the ci/ examples to
         voohook==0.15.0, sync the quick start pip line
       story_points: 2
+    - id: 5
+      summary: the sprint release — the windows dispatch, the changelog
+        section, the PyPI publish, the verify
+      story_points: 1
   planning:
     - id: 1
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
         the task registry carve, the sprint plan'
+      story_points: 3
+    - id: 2
+      summary: sprint 3 planning — the D2b amendment (path triggers) into
+        the spec, the closed-name scrub, the registry carve, the sprint
+        plan
       story_points: 3
