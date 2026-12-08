@@ -1,11 +1,13 @@
 """examples/owlfood — the public proof stays loadable (owlfood feeds itself:
-the example configs ride the same validator as every user config)."""
+the example configs ride the same validator as every user config, and the
+pipeline-check examples stay parseable YAML)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+import yaml
 
 from voohook.version.config import load_config
 
@@ -22,6 +24,14 @@ CONFIGS = [
 def test_example_config_loads(name):
     cfg = load_config(str(OWLFOOD / name), repo_root=OWLFOOD)
     assert cfg.domains, "every variant declares at least one domain"
+
+
+@pytest.mark.parametrize(
+    "name", ["ci/github-actions.yml", "ci/gitlab-ci.yml"]
+)
+def test_pipeline_check_example_parses(name):
+    parsed = yaml.safe_load((OWLFOOD / name).read_text(encoding="utf-8"))
+    assert parsed, f"{name} must parse as YAML"
 
 
 def test_active_config_exercises_the_full_contract():

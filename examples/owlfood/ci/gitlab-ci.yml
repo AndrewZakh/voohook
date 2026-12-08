@@ -1,0 +1,42 @@
+# The owlfood pipeline checks — GitLab CI flavor.
+# The same two beats as the GitHub variant: the GATE and the SCOPE.
+#
+# Copy to .gitlab-ci.yml (or merge the jobs into yours).
+version-check:
+  stage: test
+  image: python:3.12-slim
+  # pinned to the tag; once voohook 0.16.0 reaches PyPI the plain
+  # `pip install "voohook==0.16.0"` works too
+  before_script:
+    - pip install --quiet "voohook @ git+https://github.com/AndrewZakh/voohook.git@v0.16.0"
+  script:
+    - voohook version --check --branch "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_BRANCH}"
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+
+changed-domains:
+  stage: test
+  image: python:3.12-slim
+  before_script:
+    - pip install --quiet "voohook @ git+https://github.com/AndrewZakh/voohook.git@v0.16.0"
+  script:
+    # the rebuild/redeploy scope, read from the json — data, not policy (D8)
+    - voohook version --dry-run --json --branch "${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME:-$CI_COMMIT_BRANCH}" > voohook.json
+    - |
+      python3 - <<'PY'
+      import json
+      verdict = json.load(open("voohook.json"))
+      changed = [d["name"] for d in verdict["domains"] if d["would_change"]]
+      if verdict["would_change"] and verdict["version"] is not None:
+          changed.append("the-product-image")
+      print("rebuild scope:", " ".join(changed) or "(nothing moved)")
+      open("scope.txt", "w").write("\n".join(changed))
+      PY
+    - cat scope.txt
+  artifacts:
+    paths:
+      - scope.txt
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
