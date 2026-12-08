@@ -187,3 +187,8 @@ tasks:
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
         the task registry carve, the sprint plan'
       story_points: 3
+    - id: 2
+      summary: sprint 3 planning — the D2b amendment (path triggers) into
+        the spec, the closed-name scrub, the registry carve, the sprint
+        plan
+      story_points: 3
