@@ -49,6 +49,11 @@ tasks:
       summary: the domain engine — branch-slug selection, per-domain bump
         and catch-up, first-mirror-is-source semantics
       story_points: 4
+    - id: 7
+      summary: the triggers engine — staged-file classification,
+        slug-union-path selection, shadow and zero-match audits,
+        selected_by visibility
+      story_points: 4
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
