@@ -1,0 +1,5 @@
+[project]
+name = "test-project-1"
+# A v-less text mirror of the domain version (env.yml carries v1.2.0;
+# the hook renders this file as 1.2.0 by group splicing — no special-casing).
+version = "1.2.0"

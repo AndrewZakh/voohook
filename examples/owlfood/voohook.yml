@@ -1,0 +1,66 @@
+# The full house — the unified voohook.yml of the owlfood monorepo.
+# Three services, three domain patterns (see README.md):
+#   test_project_1 — the shared block + triggers + a text mirror
+#   test_project_2 — the per-service source of truth (conflict-free shape)
+#   test_project_3 — the slug-only domain, no triggers (back-compat shape)
+version:
+  file: env.yml
+  key: version
+  parse_regex: '^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$'
+
+branch_flow:
+  - name: main
+    regex: '^(master|main)$'
+    protected: true    # a direct commit to main never bumps the version
+    policy: keep
+
+  - name: feature
+    regex: '^feat(ure)?'
+    target: main
+    policy: increment
+    bump: minor
+
+  - name: patch
+    regex: '^patch'
+    target: main
+    policy: increment
+    bump: patch
+
+  # the moving integration train: several release-s* resolve to the newest
+  - name: integration
+    regex: '^release-s\d+$'
+    newest: true
+    protected: true
+    policy: keep
+    target: main
+
+  - name: tech
+    regex: '^(tech|chore|docs|ci|registry|planning)/'
+    target: main
+    policy: ignore
+
+domains:
+  - name: test_project_1
+    match: 'test_project_1'                 # the slug: the declared intent
+    triggers:                               # ordered: first match wins per file
+      - paths: ['^services/test_project_1/(.*/)?tests/']
+        bump: ignore                        # tests never enter the image
+      - paths: ['^services/test_project_1/']
+        bump: inherited                     # a passenger of a feature → minor
+    version_files:                          # FIRST = the source of truth
+      - file: env.yml
+        key: domains.test_project_1
+      - path: services/test_project_1/pyproject.toml   # a v-less text mirror
+        regex: '^version = "(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$'
+
+  - name: test_project_2
+    match: 'test_project_2'
+    version_files:
+      - file: services/test_project_2/release.yml   # the service owns its truth
+        key: version
+
+  - name: test_project_3
+    match: 'test_project_3'                 # no triggers: slug-only, as in D2
+    version_files:
+      - file: env.yml
+        key: domains.test_project_3
