@@ -168,6 +168,9 @@ tasks:
         examples'
       story_points: 2
     - id: 7
+      summary: the owlfood pipeline checks — GitLab and GitHub examples
+        wired to the example monorepo
+      story_points: 1
     - id: 8
       summary: the user documentation — written last, covering every case
         the sprint learned, nothing missed
