@@ -167,6 +167,10 @@ tasks:
         with Dockerfiles, the mandatory config variants, GitLab and GitHub check
         examples'
       story_points: 3
+    - id: 7
+      summary: the user documentation — written last, covering every case
+        the sprint learned, nothing missed
+      story_points: 2
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
