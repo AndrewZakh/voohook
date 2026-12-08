@@ -11,6 +11,27 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.16.0] — 2026-12-08
+
+### Added
+- **Path triggers (D2b) — the passenger channel**: ordered per-domain rules
+  over the staged paths; every file is classified by the first matching
+  rule (an `ignore` rule claims its files before the catch-all), selection
+  stays slug ∪ paths, and a path-only passenger takes its earliest fired
+  trigger's bump kind — `inherited`, an explicit group, or `patch`. The
+  shadow warning at load (carve-outs come first), the zero-match
+  "has the service moved?" audit (staged files count as ground truth — a
+  new service directory is not "moved"), and `selected_by` in the `--json`
+  `domains[]`.
+- **owlfood** — the example monorepo (three services in three domain
+  patterns: slug+triggers, per-service truth, slug-only), per-service and
+  shared Dockerfiles, three config variants, and pipeline checks for
+  GitHub and GitLab (the gate and the rebuild scope). The example configs
+  ride the real validator in the test suite — the example cannot rot.
+- The README's **"Version domains"** section — the user documentation
+  written last, covering every case the sprint learned; the `--json`
+  payload example gained `selected_by`.
+
 ## [0.15.0] — 2026-12-06
 
 ### Added
