@@ -4,12 +4,14 @@
 # version is the pipeline's cache key — a missed passenger ships stale code
 # under an old label. planning/2 carries the D2b amendment (decided 2026-12-08
 # after the external critique round), the closed-name scrub (public docs use
-# test_product/test_project_1-5 only), the carve and this plan. The example
-# project (docs/6) is the public, demonstrable proof of the whole contract —
-# the owl feeds the owl. The file's git birth is the sprint start; the order
-# below is the sprint priority.
+# test_product/test_project_1-5 only), the carve and this plan. The docs are
+# SPLIT by the owner's call: the monorepo first, the pipeline checks on it,
+# then the user documentation written LAST — covering every case the sprint
+# learned; the release closes the sprint as a card of its own (the manual
+# ceremony: windows dispatch, changelog, publish). The file's git birth is the
+# sprint start; the order below is the sprint priority.
 plan:
-  goal: "domain versioning part 2: path triggers (D2b) — slug-union-path selection, loud rot audits, and the owlfood example monorepo"
+  goal: "domain versioning part 2: path triggers (D2b) — slug-union-path selection, loud rot audits — and the owlfood example monorepo as the public proof"
 
   tasks:
     - task: planning/2
@@ -19,4 +21,13 @@ plan:
       planned: {start: 2026-12-09, end: 2026-12-10}
 
     - task: docs/6
+      planned: {start: 2026-12-10, end: 2026-12-11}
+
+    - task: docs/7
+      planned: {start: 2026-12-11, end: 2026-12-11}
+
+    - task: docs/8
       planned: {start: 2026-12-11, end: 2026-12-12}
+
+    - task: release/5
+      planned: {start: 2026-12-12, end: 2026-12-13}
