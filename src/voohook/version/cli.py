@@ -174,6 +174,7 @@ def _json_payload(result) -> dict:
                 "next": str(domain.version) if domain.version is not None else None,
                 "base_version": str(domain.base) if domain.base is not None else None,
                 "bump": domain.bump,
+                "selected_by": domain.selected_by,
                 "files": list(domain.files),
                 "would_change": bool(domain.files),
             }

@@ -62,6 +62,17 @@ def ref_exists(cwd: Path, ref: str) -> bool:
     return _git(["rev-parse", "-q", "--verify", f"{ref}^{{commit}}"], cwd).returncode == 0
 
 
+def staged_files(cwd: Path) -> List[str]:
+    """The staged set (repo-relative paths) — the index truth D2b reads."""
+    proc = _git(["diff", "--cached", "--name-only"], cwd)
+    return [line for line in proc.stdout.splitlines() if line]
+
+
+def tracked_files(cwd: Path) -> List[str]:
+    """All tracked paths — the zero-match audit's ground truth."""
+    return [line for line in git(["ls-files"], cwd).splitlines() if line]
+
+
 def is_merge_in_progress(cwd: Path) -> bool:
     """True while MERGE_HEAD exists — the hooks' skip_merges signal."""
     return _git(["rev-parse", "-q", "--verify", "MERGE_HEAD"], cwd).returncode == 0

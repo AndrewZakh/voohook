@@ -188,7 +188,7 @@ domains:
     match: 'test_project_1'               # the branch-name slug
     bump: inherited                # the default; an override is explicit
     triggers:                      # D2b: ordered, first match wins per file
-      - paths: ['^services/test_project_1/(^|/)tests/']
+      - paths: ['^services/test_project_1/(.*/)?tests/']
         bump: ignore               # tests never enter the image
       - paths: ['^services/test_project_1/']  # the directory = the service
         bump: inherited            # a passenger of a feature branch → minor
