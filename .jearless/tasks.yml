@@ -162,6 +162,11 @@ tasks:
         quick-start note, the per-service first-mirror pattern documented
         in the spec
       story_points: 2
+    - id: 6
+      summary: 'owlfood — the example monorepo: test_project_1/2/3 hello-worlds
+        with Dockerfiles, the mandatory config variants, GitLab and GitHub check
+        examples'
+      story_points: 3
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
