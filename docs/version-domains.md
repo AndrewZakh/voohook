@@ -1,8 +1,9 @@
 # Version domains — multi-component versioning in a monorepo
 
-**Status:** decided (2026-12-06). The six open questions of the draft are
-closed — the contract below is what sprint 2 implements. The entry criterion
-held: a concrete product that hurts — **test_product** (test_project_4, test_project_3,
+**Status:** decided (2026-12-06; D2b amended 2026-12-08). The six open
+questions of the draft are closed — the contract below is what sprint 2
+implements, with D2b carved for sprint 3. The entry criterion held: a
+concrete product that hurts — **test_product** (test_project_4, test_project_3,
 test_project_5, test_project_1, test_project_2 in one repository, GitFlow with a moving
 integration branch `release-s{n}`, currently `release-s3`).
 
@@ -74,6 +75,40 @@ talks: the index says what changed, the name says what the work is for.
 test_product's own case: `feature/tooling-2/test_project_1_ingestion_policy` bumps
 the product minor (the `feature` class) and the test_project_1 domain (the slug) —
 whatever files the commit touches.
+
+**D2b — path triggers: the passenger amendment (2026-12-08).** A work branch
+often carries **passengers** — work started on test_project_3 had to retouch
+test_project_1 slightly. Slug selection is structurally blind to them, and
+since the domain version is the pipeline's cache key (D8: build skip when the
+version did not move), a missed passenger means stale code shipping under an
+old version label. A domain may therefore declare an ordered list of
+**triggers** — path rules with an effect, the exact idiom `branch_flow`
+uses for names:
+
+1. **Classification**: every staged file is classified by the FIRST trigger
+   whose regex matches its repo-relative path (anchored `re.search`;
+   regexes, not globs). Order is priority — carve-outs (tests, assets)
+   come before the directory catch-all, and a shadowed rule draws the
+   same warning `branch_flow` already emits for class ordering.
+2. **Selection** stays the D2 union: slug ∪ paths. A domain is
+   path-selected iff at least one staged file lands in a non-`ignore`
+   trigger. Shared root-level files match no domain's triggers — the
+   product covers them, which is exactly the intent.
+3. **The bump kind**: slug-selected — the class kind (or the domain's
+   `bump:` override); the name declares importance. Path-only selected —
+   the kind of the EARLIEST non-ignore trigger that matched
+   (`bump: inherited` resolves against the branch class, `bump: patch`
+   makes every passenger a patch, `bump: ignore` carves files out).
+   No magic: what a path-bump means is written in the config.
+4. **Convergence untouched** (D5): triggers only sharpen selection on
+   work branches; the integration train still catches up the whole
+   manifest.
+5. **Back-compat**: a domain without `triggers:` behaves exactly as D2.
+6. **Rot is loud**: regexes compile at load (exit 2); an include trigger
+   matching no tracked file warns "has the service moved?" on every run
+   (a renamed directory cannot rot silently); a domain of only-ignore
+   triggers is a config error. `--dry-run` and `--json` report per domain
+   `selected_by: slug | paths | both` with the fired trigger's index.
 
 **D3 — `version_files` per domain; the first element is the source of
 truth.** The live base is read from the FIRST entry; every entry is written.
@@ -152,6 +187,11 @@ domains:
   - name: test_project_1
     match: 'test_project_1'               # the branch-name slug
     bump: inherited                # the default; an override is explicit
+    triggers:                      # D2b: ordered, first match wins per file
+      - paths: ['^services/test_project_1/(^|/)tests/']
+        bump: ignore               # tests never enter the image
+      - paths: ['^services/test_project_1/']  # the directory = the service
+        bump: inherited            # a passenger of a feature branch → minor
     version_files:                 # FIRST = the source of truth
       - file: env.yml
         key: domains.test_project_1
@@ -181,6 +221,14 @@ domains:
 | 11 | `--json` | `domains[]`: current, next, files, verdict per domain |
 | 12 | unknown key in a domain entry | exit 2, the key named (config error) |
 | 13 | a slug matches, `version_files` is empty | exit 2 — a domain must declare its source of truth |
+| 14 | no `triggers:` on any domain | byte-identical behavior to D2 (back-compat) |
+| 15 | no slug, the diff touches one domain's code | path-selected, the trigger's kind |
+| 16 | slug names A, the diff touches A and B | A by slug; B as a passenger (trigger kind) |
+| 17 | tests-only diff inside a domain | no domain bump; the product per its class |
+| 18 | code + tests staged together | tests classified `ignore`, the code fires |
+| 19 | a broad trigger before its carve-out | shadow warning at load |
+| 20 | an include trigger matches zero tracked files | runtime "has it moved?" warning |
+| 21 | a domain of only-ignore triggers | exit 2 |
 
 ## Non-goals
 
@@ -193,7 +241,9 @@ domains:
 - A component tag namespace (D7): one tag per release, the product's.
 - Any interpretation of commit messages. Ever.
 
-## Implementation map (sprint 2)
+## Implementation map
+
+Sprint 2 (version domains):
 
 - **core/5 — key-mirrors:** `version_files` entries with `key` (and an
   optional `parse_regex`) beside regex mirrors — a global mechanism the
@@ -204,6 +254,15 @@ domains:
   symmetric `--check`.
 - **planning/1** carried this spec, the registry carve and the sprint plan —
   the first task of the sprint is planning the sprint.
+
+Sprint 3 (domain versioning, part 2):
+
+- **core/7 — the triggers engine:** D2b — staged-file classification,
+  slug∪path selection, the shadow and zero-match audits, `selected_by`.
+- **docs/6 — owlfood:** the example monorepo (`test_project_1/2/3`)
+  exercising the whole contract — the public, demonstrable proof.
+- **planning/2** carried the D2b amendment, the closed-name scrub, the
+  carve and the sprint plan.
 
 ## Relation to sprint 1 (operation reliability)
 

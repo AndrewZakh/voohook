@@ -1,0 +1,22 @@
+# sprint 3 — domain versioning, part 2: path triggers (D2b) and the owlfood
+# example monorepo. Born from the live adoption friction: work branches carry
+# passengers (work on one service, a light retouch of another), and the domain
+# version is the pipeline's cache key — a missed passenger ships stale code
+# under an old label. planning/2 carries the D2b amendment (decided 2026-12-08
+# after the external critique round), the closed-name scrub (public docs use
+# test_product/test_project_1-5 only), the carve and this plan. The example
+# project (docs/6) is the public, demonstrable proof of the whole contract —
+# the owl feeds the owl. The file's git birth is the sprint start; the order
+# below is the sprint priority.
+plan:
+  goal: "domain versioning part 2: path triggers (D2b) — slug-union-path selection, loud rot audits, and the owlfood example monorepo"
+
+  tasks:
+    - task: planning/2
+      planned: {start: 2026-12-08, end: 2026-12-08}
+
+    - task: core/7
+      planned: {start: 2026-12-09, end: 2026-12-10}
+
+    - task: docs/6
+      planned: {start: 2026-12-11, end: 2026-12-12}
