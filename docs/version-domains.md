@@ -264,6 +264,10 @@ Sprint 3 (domain versioning, part 2):
 - **planning/2** carried the D2b amendment, the closed-name scrub, the
   carve and the sprint plan.
 
+Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
+the matrix cases 14–21 are enforced by `tests/version/test_triggers.py`,
+the example configs by `tests/version/test_example_configs.py`.
+
 ## Relation to sprint 1 (operation reliability)
 
 The stabilization sprint laid this epic's rails: **core/4** (cannot-verify
