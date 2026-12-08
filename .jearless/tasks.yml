@@ -166,7 +166,7 @@ tasks:
       summary: 'owlfood — the example monorepo: test_project_1/2/3 hello-worlds
         with Dockerfiles, the mandatory config variants, GitLab and GitHub check
         examples'
-      story_points: 3
+      story_points: 2
     - id: 7
       summary: the user documentation — written last, covering every case
         the sprint learned, nothing missed
