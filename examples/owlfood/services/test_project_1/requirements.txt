@@ -1,0 +1,2 @@
+# empty on purpose — a hello world needs nothing,
+# but a change here still enters the image and must bump the domain

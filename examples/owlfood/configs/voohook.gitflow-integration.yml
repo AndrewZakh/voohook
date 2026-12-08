@@ -1,0 +1,56 @@
+# Variant 2 — the GitFlow train: features target the integration branch
+# (release-s{n}), which promotes to main; the train resolves to the NEWEST
+# existing release-s* (release-s9 < release-s10). A domain that missed the
+# train catches up on the integration branch — per domain (D5).
+version:
+  file: env.yml
+  key: version
+  parse_regex: '^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$'
+
+branch_flow:
+  - name: main
+    regex: '^(master|main)$'
+    protected: true
+    policy: keep
+
+  - name: integration
+    regex: '^release-s\d+$'
+    newest: true
+    protected: true
+    policy: keep
+    target: main
+
+  - name: feature
+    regex: '^feat(ure)?'
+    target: integration        # features ride the train, not the trunk
+    policy: increment
+    bump: minor
+
+  - name: patch
+    regex: '^patch'
+    target: main               # hotfixes bypass the train
+    policy: increment
+    bump: patch
+
+  - name: tech
+    regex: '^(tech|chore|docs|ci|registry|planning)/'
+    target: main
+    policy: ignore
+
+domains:
+  - name: test_project_1
+    match: 'test_project_1'
+    triggers:
+      - paths: ['^services/test_project_1/(.*/)?tests/']
+        bump: ignore
+      - paths: ['^services/test_project_1/']
+        bump: inherited
+    version_files:
+      - file: env.yml
+        key: domains.test_project_1
+
+  - name: test_project_2
+    match: 'test_project_2'
+    version_files:
+      - file: services/test_project_2/release.yml
+        key: version

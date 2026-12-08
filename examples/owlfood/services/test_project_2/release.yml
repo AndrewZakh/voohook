@@ -1,0 +1,4 @@
+# This service owns its version: parallel features for OTHER services
+# cannot conflict with it here (the spec's conflict-free shape).
+# First version_files entry = the source of truth (D3).
+version: v2.5.0

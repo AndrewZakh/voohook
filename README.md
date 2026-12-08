@@ -161,6 +161,11 @@ submodules:
 over it for the version domain, and `env.yml` wins over it for pins —
 adopting the unified file never changes an existing repository's behavior.
 
+A complete runnable monorepo example lives in
+[examples/owlfood](examples/owlfood/README.md): three services, three
+domain patterns (slug+triggers, per-service truth, slug-only), config
+variants, and a walkthrough — the owl feeds the owl.
+
 Eyeball your branch lifecycle: `voohook version --graph` (Mermaid flowchart).
 
 ## CI validator
