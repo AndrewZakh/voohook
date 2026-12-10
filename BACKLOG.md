@@ -12,7 +12,7 @@ this file keeps the thinking that is not a card yet.
 - **jearless reads `voohook version --json`** — let `jear changelog`/`report`
   take versions from the machine interface instead of parsing logs.
 - **Version domains / release manifests** — one version key per component in
-  one repository (`milkcow` + `dcp` is the concrete candidate). Deliberately
+  one repository (a private monorepo is the concrete candidate). Deliberately
   deferred until a second real consumer appears; the exploration draft lives
   in the parents' history (`auto-version-hook@main:docs/version-domains.md`).
 - **Stale-green CI guidance** — a short doc for target repositories: `--check`
