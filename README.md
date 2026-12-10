@@ -193,6 +193,9 @@ silently keep an old label.
   Each staged file goes to the first matching rule; a *passenger* (work on
   another service your branch touched) is selected by paths and takes the
   trigger's bump kind — no magic, the config says what a path-bump means.
+  The hook's own writes never classify: the master file and every
+  `version_files` mirror are invisible to triggers, so a bump commit
+  cannot re-trigger its domain.
 - **The source of truth**: each domain's `version_files` reuse the mirror
   forms (`file`+`key` comment-preserving, `path`+`regex` spliced); the
   FIRST entry is the live base, the hand-edit channel and the

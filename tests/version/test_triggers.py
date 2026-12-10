@@ -266,3 +266,66 @@ def test_empty_trigger_paths_rejected(tmp_path):
     )
     with pytest.raises(ConfigError, match="at least one path regex"):
         load_config(None, repo_root=tmp_path)
+
+
+# core/8 — hook-written artifacts are invisible to the classifier: the
+# bump's output must not re-trigger its own domain (matrix cases 22–24)
+TP1_MIRROR = VersionFileConfig(
+    path="services/tp1/pyproject.toml",
+    regex=r'^version = "v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$',
+)
+
+
+def mirror_domain(*triggers) -> DomainConfig:
+    domain = trigger_domain("tp1", "tp1", TP1_KEY, *triggers)
+    domain.version_files.append(TP1_MIRROR)
+    return domain
+
+
+def stage_mirror(git, repo) -> None:
+    (repo / "services/tp1").mkdir(parents=True, exist_ok=True)
+    (repo / "services/tp1/pyproject.toml").write_text(
+        'version = "v1.0.0"\n', encoding="utf-8"
+    )
+    git("add", "services/tp1/pyproject.toml", cwd=repo)
+
+
+def test_bump_only_commit_does_not_retrigger(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "feature/login", cwd=repo)
+    stage_mirror(git, repo)  # the only staged file is the domain's mirror
+    result = run_hook(
+        AppConfig(domains=[mirror_domain(CARVE_TESTS, CATCH_ALL)]), repo=repo
+    )
+    assert result.domains == []  # mirrors alone are not service work
+    assert read_version(repo) == "v1.3.3"  # the product still bumps
+    assert "tp1: v1.0.0" in (repo / "env.yml").read_text(encoding="utf-8")
+
+
+def test_code_fires_despite_a_staged_mirror(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "feature/login", cwd=repo)
+    stage_mirror(git, repo)
+    stage(git, repo, "services/tp1/app.py")
+    result = run_hook(
+        AppConfig(domains=[mirror_domain(CARVE_TESTS, CATCH_ALL)]), repo=repo
+    )
+    (one,) = result.domains
+    assert one.selected_by == "paths"  # app.py fired, the mirror did not
+    assert str(one.version) == "v1.1.0"
+    assert (
+        'version = "v1.1.0"'
+        in (repo / "services/tp1/pyproject.toml").read_text(encoding="utf-8")
+    )
+
+
+def test_slug_selects_even_when_only_mirrors_are_staged(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "feature/tp1_policy", cwd=repo)
+    stage_mirror(git, repo)
+    result = run_hook(
+        AppConfig(domains=[mirror_domain(CARVE_TESTS, CATCH_ALL)]), repo=repo
+    )
+    (one,) = result.domains
+    assert one.selected_by == "slug"  # the name is the intent channel
+    assert str(one.version) == "v1.1.0"

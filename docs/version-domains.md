@@ -90,6 +90,14 @@ uses for names:
    regexes, not globs). Order is priority — carve-outs (tests, assets)
    come before the directory catch-all, and a shadowed rule draws the
    same warning `branch_flow` already emits for class ordering.
+   **Hook-written artifacts are invisible to the classifier**: the master
+   file and every `version_files` entry — the product's and every
+   domain's — are excluded before the first rule runs. A version mirror
+   is the bump's *output*, not evidence of service work; without the
+   exclusion, a commit staging only the hook's own writes re-triggered
+   its domain — the feedback loop a live adoption caught (2026-12-10).
+   The slug channel is unaffected: intentional work that happens to
+   touch only a mirror rides a named branch.
 2. **Selection** stays the D2 union: slug ∪ paths. A domain is
    path-selected iff at least one staged file lands in a non-`ignore`
    trigger. Shared root-level files match no domain's triggers — the
@@ -229,6 +237,9 @@ domains:
 | 19 | a broad trigger before its carve-out | shadow warning at load |
 | 20 | an include trigger matches zero tracked files | runtime "has it moved?" warning |
 | 21 | a domain of only-ignore triggers | exit 2 |
+| 22 | a bump-only commit (master and mirrors staged, no code) | no path selection — the feedback loop is cut |
+| 23 | a mirror staged beside code | the code fires; the mirror does not |
+| 24 | a slug branch stages only mirrors | selected by slug alone |
 
 ## Non-goals
 
@@ -264,8 +275,17 @@ Sprint 3 (domain versioning, part 2):
 - **planning/2** carried the D2b amendment, the closed-name scrub, the
   carve and the sprint plan.
 
+- **planning/2** carried the D2b amendment, the closed-name scrub, the
+  carve and the sprint plan.
+
+Follow-up wave (adoption friction-log, 2026-12-10 — no sprint, one card
+per fix):
+
+- **core/8 — mirrors invisible to triggers:** the D2b feedback-loop fix —
+  the classifier never sees the hook's own output; matrix cases 22–24.
+
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
-the matrix cases 14–21 are enforced by `tests/version/test_triggers.py`,
+the matrix cases 14–24 are enforced by `tests/version/test_triggers.py`,
 the example configs by `tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)
