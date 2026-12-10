@@ -22,18 +22,18 @@ from .test_hook import _check, _json_run, read_version, stage_change, staged_fil
 NO_V_REGEX = r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$"
 SERVICE_REGEX = '^version = "(?P<major>\\d+)\\.(?P<minor>\\d+)\\.(?P<patch>\\d+)"$'
 
-CSV_KEY = "domains.csvsink"
-POLLER_KEY = "domains.poller"
+TP1_KEY = "domains.test_project_1"
+TP3_KEY = "domains.test_project_3"
 
 
-def csv_domain(match: str = "csvsink", **overrides) -> DomainConfig:
-    entry = VersionFileConfig(file="env.yml", key=CSV_KEY)
-    return DomainConfig(name="csvsink", match=match, version_files=[entry], **overrides)
+def tp1_domain(match: str = "test_project_1", **overrides) -> DomainConfig:
+    entry = VersionFileConfig(file="env.yml", key=TP1_KEY)
+    return DomainConfig(name="test_project_1", match=match, version_files=[entry], **overrides)
 
 
-def seed_master_domains(git, repo, csvsink: str = "v1.0.0", poller: str = "v2.0.0") -> None:
+def seed_master_domains(git, repo, test_project_1: str = "v1.0.0", test_project_3: str = "v2.0.0") -> None:
     (repo / "env.yml").write_text(
-        f"version: v1.2.3\ndomains:\n  csvsink: {csvsink}\n  poller: {poller}\n",
+        f"version: v1.2.3\ndomains:\n  test_project_1: {test_project_1}\n  test_project_3: {test_project_3}\n",
         encoding="utf-8",
     )
     git("add", "env.yml", cwd=repo)
@@ -63,45 +63,45 @@ def test_branch_matching_no_slug_bumps_the_product_only(repo, git):
     seed_master_domains(git, repo)
     git("checkout", "-b", "feature/login", cwd=repo)
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     assert result.domains == []
     assert read_version(repo) == "v1.3.3"
-    assert "csvsink: v1.0.0" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "test_project_1: v1.0.0" in (repo / "env.yml").read_text(encoding="utf-8")
 
 
 def test_the_slug_selects_the_domain_and_both_levels_bump(repo, git):
     seed_master_domains(git, repo)
-    git("checkout", "-b", "feature/tooling-2/csvsink_ingestion_policy", cwd=repo)
+    git("checkout", "-b", "feature/tooling-2/test_project_1_ingestion_policy", cwd=repo)
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     assert read_version(repo) == "v1.3.3"  # the product: its own rhythm (D1)
     (domain,) = result.domains
-    assert domain.name == "csvsink"
+    assert domain.name == "test_project_1"
     assert str(domain.version) == "v1.1.0"  # minor, inherited from the class (D4)
-    assert "csvsink: v1.1.0" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "test_project_1: v1.1.0" in (repo / "env.yml").read_text(encoding="utf-8")
     assert "env.yml" in staged_files(git, repo)
 
 
 def test_two_slugs_bump_both_domains(repo, git):
     seed_master_domains(git, repo)
-    poller = DomainConfig(
-        name="poller",
-        match="poller",
-        version_files=[VersionFileConfig(file="env.yml", key=POLLER_KEY)],
+    test_project_3 = DomainConfig(
+        name="test_project_3",
+        match="test_project_3",
+        version_files=[VersionFileConfig(file="env.yml", key=TP3_KEY)],
     )
-    git("checkout", "-b", "feature/csvsink-and-poller-refactor", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-and-test_project_3-refactor", cwd=repo)
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain(), poller]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain(), test_project_3]), repo=repo)
     text = (repo / "env.yml").read_text(encoding="utf-8")
-    assert "csvsink: v1.1.0" in text and "poller: v2.1.0" in text
-    assert [d.name for d in result.domains] == ["csvsink", "poller"]
+    assert "test_project_1: v1.1.0" in text and "test_project_3: v2.1.0" in text
+    assert [d.name for d in result.domains] == ["test_project_1", "test_project_3"]
 
 
 def test_domain_bump_override_beats_the_class(repo, git):
     seed_master_domains(git, repo)
-    git("checkout", "-b", "feature/csvsink-churn", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-churn", cwd=repo)
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain(bump="patch")]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain(bump="patch")]), repo=repo)
     (domain,) = result.domains
     assert str(domain.version) == "v1.0.1"  # the override: patch, not minor
     assert read_version(repo) == "v1.3.3"  # the product still takes the class bump
@@ -118,14 +118,14 @@ def test_first_mirror_is_the_source_of_truth(repo, git):
     git("commit", "-m", "stale service mirror", cwd=repo)
     git("push", "-q", "origin", "master", cwd=repo)
     domain = DomainConfig(
-        name="csvsink",
-        match="csvsink",
+        name="test_project_1",
+        match="test_project_1",
         version_files=[
-            VersionFileConfig(file="env.yml", key=CSV_KEY),
+            VersionFileConfig(file="env.yml", key=TP1_KEY),
             VersionFileConfig(path="services/pyproject.toml", regex=SERVICE_REGEX),
         ],
     )
-    git("checkout", "-b", "feature/csvsink-fix", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-fix", cwd=repo)
     stage_change(git, repo)
     result = run_hook(AppConfig(domains=[domain]), repo=repo)
     (one,) = result.domains
@@ -138,35 +138,35 @@ def test_first_mirror_is_the_source_of_truth(repo, git):
 
 def test_hand_edit_forward_is_kept(repo, git):
     seed_master_domains(git, repo)  # the target carries v1.0.0
-    git("checkout", "-b", "feature/csvsink-work", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-work", cwd=repo)
     (repo / "env.yml").write_text(  # a human hand moved the local value ahead
-        "version: v1.2.3\ndomains:\n  csvsink: v9.9.9\n  poller: v2.0.0\n",
+        "version: v1.2.3\ndomains:\n  test_project_1: v9.9.9\n  test_project_3: v2.0.0\n",
         encoding="utf-8",
     )
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     (domain,) = result.domains
     assert domain.version is None  # computed v1.1.0 < the hand-set v9.9.9
-    assert "csvsink: v9.9.9" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "test_project_1: v9.9.9" in (repo / "env.yml").read_text(encoding="utf-8")
 
 
 def test_adoption_uses_the_local_source_when_the_target_lacks_it(repo, git):
     # master carries no domain keys yet; the working tree declares one
-    git("checkout", "-b", "feature/csvsink-first", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-first", cwd=repo)
     (repo / "env.yml").write_text(
-        "version: v1.2.3\ndomains:\n  csvsink: v1.0.0\n", encoding="utf-8"
+        "version: v1.2.3\ndomains:\n  test_project_1: v1.0.0\n", encoding="utf-8"
     )
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     (domain,) = result.domains
     assert str(domain.version) == "v1.1.0"
 
 
 def test_missing_source_of_truth_blocks(repo, git):
-    git("checkout", "-b", "feature/csvsink-void", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-void", cwd=repo)
     stage_change(git, repo)
-    with pytest.raises(HookError, match="csvsink.*no value for its source of truth"):
-        run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    with pytest.raises(HookError, match="test_project_1.*no value for its source of truth"):
+        run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
 
 
 # --- the GitFlow corners (D5) ---
@@ -174,16 +174,16 @@ def test_missing_source_of_truth_blocks(repo, git):
 
 def test_hotfix_bumps_the_product_patch_and_the_domain_patch(repo, git):
     seed_master_domains(git, repo)
-    git("checkout", "-b", "patch/csvsink-urgency", cwd=repo)  # the patch class
+    git("checkout", "-b", "patch/test_project_1-urgency", cwd=repo)  # the patch class
     stage_change(git, repo)
-    result = run_hook(AppConfig(domains=[csv_domain()]), repo=repo)
+    result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     assert read_version(repo) == "v1.2.4"  # the product patch
     (domain,) = result.domains
     assert str(domain.version) == "v1.0.1"  # the domain patch
 
 
 def test_domain_catches_up_on_the_integration_branch(repo, git):
-    seed_master_domains(git, repo, csvsink="v1.1.0")  # the train left with v1.1.0
+    seed_master_domains(git, repo, test_project_1="v1.1.0")  # the train left with v1.1.0
     flow = [
         BranchClass(name="master", regex=r"^master$", protected=True, policy="keep"),
         BranchClass(
@@ -197,16 +197,16 @@ def test_domain_catches_up_on_the_integration_branch(repo, git):
     ]
     git("checkout", "-b", "release-s3", cwd=repo)
     (repo / "env.yml").write_text(
-        "version: v1.2.3\ndomains:\n  csvsink: v1.0.0\n  poller: v2.0.0\n",
+        "version: v1.2.3\ndomains:\n  test_project_1: v1.0.0\n  test_project_3: v2.0.0\n",
         encoding="utf-8",
-    )  # this branch missed the csvsink train — and its name carries no slug
+    )  # this branch missed the test_project_1 train — and its name carries no slug
     stage_change(git, repo)
     result = run_hook(
-        AppConfig(branch_flow=flow, domains=[csv_domain()]), repo=repo
+        AppConfig(branch_flow=flow, domains=[tp1_domain()]), repo=repo
     )
     (domain,) = result.domains  # convergence touches every declared domain
     assert domain.version is not None and str(domain.version) == "v1.1.0"  # catch-up
-    assert "csvsink: v1.1.0" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "test_project_1: v1.1.0" in (repo / "env.yml").read_text(encoding="utf-8")
     assert read_version(repo) == "v1.2.3"  # the product keeps on the protected class
 
 
@@ -276,15 +276,15 @@ def test_check_reports_a_stale_domain(repo, git):
         "  file: env.yml\n"
         "  key: version\n"
         "domains:\n"
-        "  - name: csvsink\n"
-        "    match: csvsink\n"
+        "  - name: test_project_1\n"
+        "    match: test_project_1\n"
         "    version_files:\n"
-        f"      - file: env.yml\n        key: {CSV_KEY}\n",
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
         encoding="utf-8",
     )
-    proc = _check(repo, "--branch", "feature/csvsink-stale")
+    proc = _check(repo, "--branch", "feature/test_project_1-stale")
     assert proc.returncode == 1
-    assert "domain csvsink must be v1.1.0" in proc.stderr
+    assert "domain test_project_1 must be v1.1.0" in proc.stderr
 
 
 # --- --json domains[] (D8: data, not policy) ---
@@ -296,10 +296,10 @@ def write_domain_config(repo) -> None:
         "  file: env.yml\n"
         "  key: version\n"
         "domains:\n"
-        "  - name: csvsink\n"
-        "    match: csvsink\n"
+        "  - name: test_project_1\n"
+        "    match: test_project_1\n"
         "    version_files:\n"
-        f"      - file: env.yml\n        key: {CSV_KEY}\n",
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
         encoding="utf-8",
     )
 
@@ -307,13 +307,13 @@ def write_domain_config(repo) -> None:
 def test_json_reports_domains(repo, git):
     seed_master_domains(git, repo)
     write_domain_config(repo)  # the CLI subprocess reads the file, not memory
-    proc = _json_run(repo, "--dry-run", "--branch", "feature/tooling-2/csvsink_policy")
+    proc = _json_run(repo, "--dry-run", "--branch", "feature/tooling-2/test_project_1_policy")
     assert proc.returncode == 0
     payload = json.loads(proc.stdout)
     assert payload["action"] == "would-update"
     assert payload["version"] == "v1.3.3"
     (domain,) = payload["domains"]
-    assert domain["name"] == "csvsink"
+    assert domain["name"] == "test_project_1"
     assert domain["current"] == "v1.0.0"
     assert domain["next"] == "v1.1.0"
     assert domain["base_version"] == "v1.0.0"
@@ -335,12 +335,12 @@ def test_json_check_symmetric_domain_only_still_exits_1(repo, git):
     seed_master_domains(git, repo)
     write_domain_config(repo)
     # the product is already where it would land; only the domain is stale
-    git("checkout", "-b", "feature/csvsink-stale", cwd=repo)
+    git("checkout", "-b", "feature/test_project_1-stale", cwd=repo)
     (repo / "env.yml").write_text(
-        "version: v1.3.3\ndomains:\n  csvsink: v1.0.0\n  poller: v2.0.0\n",
+        "version: v1.3.3\ndomains:\n  test_project_1: v1.0.0\n  test_project_3: v2.0.0\n",
         encoding="utf-8",
     )
-    proc = _json_run(repo, "--check", "--branch", "feature/csvsink-stale")
+    proc = _json_run(repo, "--check", "--branch", "feature/test_project_1-stale")
     assert proc.returncode == 1  # any level would-bump exits 1 (D8)
     payload = json.loads(proc.stdout)
     assert payload["action"] == "would-update"
@@ -364,7 +364,7 @@ def write_domains_config(tmp_path, domains_yaml: str) -> None:
 
 
 def test_config_requires_a_source_of_truth(tmp_path):
-    write_domains_config(tmp_path, "  - name: csvsink\n    match: csvsink\n")
+    write_domains_config(tmp_path, "  - name: test_project_1\n    match: test_project_1\n")
     with pytest.raises(ConfigError, match="source of truth"):
         load_config(None, repo_root=tmp_path)
 
@@ -372,8 +372,8 @@ def test_config_requires_a_source_of_truth(tmp_path):
 def test_config_rejects_domain_master_collision(tmp_path):
     write_domains_config(
         tmp_path,
-        "  - name: csvsink\n"
-        "    match: csvsink\n"
+        "  - name: test_project_1\n"
+        "    match: test_project_1\n"
         "    version_files:\n"
         "      - file: env.yml\n        key: version\n",
     )
@@ -384,9 +384,9 @@ def test_config_rejects_domain_master_collision(tmp_path):
 def test_config_rejects_duplicate_domain_names(tmp_path):
     write_domains_config(
         tmp_path,
-        "  - name: csvsink\n    match: csvsink\n"
-        "    version_files:\n      - file: env.yml\n        key: domains.csvsink\n"
-        "  - name: csvsink\n    match: other\n"
+        "  - name: test_project_1\n    match: test_project_1\n"
+        "    version_files:\n      - file: env.yml\n        key: domains.test_project_1\n"
+        "  - name: test_project_1\n    match: other\n"
         "    version_files:\n      - file: env.yml\n        key: domains.other\n",
     )
     with pytest.raises(ConfigError, match="duplicate domain names"):
@@ -396,8 +396,8 @@ def test_config_rejects_duplicate_domain_names(tmp_path):
 def test_config_rejects_foreign_bump_group(tmp_path):
     write_domains_config(
         tmp_path,
-        "  - name: csvsink\n    match: csvsink\n    bump: build\n"
-        "    version_files:\n      - file: env.yml\n        key: domains.csvsink\n",
+        "  - name: test_project_1\n    match: test_project_1\n    bump: build\n"
+        "    version_files:\n      - file: env.yml\n        key: domains.test_project_1\n",
     )
     with pytest.raises(ConfigError, match="no group named 'build'"):
         load_config(None, repo_root=tmp_path)
@@ -426,8 +426,8 @@ def test_config_rejects_class_bump_the_domain_cannot_render(tmp_path):
 def test_config_accepts_explicit_inherited_bump(tmp_path):
     write_domains_config(
         tmp_path,
-        "  - name: csvsink\n    match: csvsink\n    bump: inherited\n"
-        "    version_files:\n      - file: env.yml\n        key: domains.csvsink\n",
+        "  - name: test_project_1\n    match: test_project_1\n    bump: inherited\n"
+        "    version_files:\n      - file: env.yml\n        key: domains.test_project_1\n",
     )
     cfg = load_config(None, repo_root=tmp_path)
     assert cfg.domains[0].bump is None  # the explicit default == no override

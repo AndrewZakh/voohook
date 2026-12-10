@@ -67,7 +67,7 @@ tasks:
         The command surfaces as `voohook version`.
       story_points: 3
     - id: 2
-      summary: version domains — top-level design doc from the Macroscada
+      summary: version domains — top-level design doc from the private monorepo adoption
         case (spec-first, no code)
       story_points: 2
   submodule:
