@@ -195,7 +195,15 @@ def run_hook(
         has_triggers = any(domain.triggers for domain in cfg.domains)
         staged: List[str] = []
         if has_triggers:
-            staged = gittools.staged_files(root)
+            # hook-written artifacts never classify: the master file and
+            # every mirror are the bump's OUTPUT, not evidence of service
+            # work (a bump-only commit must not re-trigger its domain)
+            hook_written = _hook_written_paths(cfg)
+            staged = [
+                path
+                for path in gittools.staged_files(root)
+                if path not in hook_written
+            ]
             # the audit's ground truth: tracked files plus what is being
             # committed — a brand-new service directory is not "moved"
             audit_triggers(root, cfg.domains, [*gittools.tracked_files(root), *staged])
@@ -313,6 +321,23 @@ def run_hook(
         domains=domain_results,
         changed=True,
     )
+
+
+def _hook_written_paths(cfg: AppConfig) -> set:
+    """The files the hook itself writes: the master version file, the
+    product's mirrors and every domain's mirrors. The trigger classifier
+    never sees them (D2b, core/8) — a version mirror is the bump's
+    output, not evidence of domain work."""
+    paths = {Path(cfg.version.file).as_posix()}
+    entries = [
+        *cfg.version_files,
+        *(e for d in cfg.domains for e in d.version_files),
+    ]
+    for entry in entries:
+        rel = entry.path or entry.file
+        if rel:
+            paths.add(Path(rel).as_posix())
+    return paths
 
 
 def _run_domain(

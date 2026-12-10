@@ -11,6 +11,18 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.17.0] — 2026-12-10
+
+### Fixed
+- **Path triggers no longer classify hook-written artifacts** (D2b, an
+  adoption friction-log): the master file and every `version_files` entry
+  — the product's and every domain's — are excluded from trigger
+  classification before the first rule runs. A version mirror is the
+  bump's output, not evidence of service work: without the exclusion, a
+  commit staging only the hook's own writes (the manifest and the mirrors
+  it wrote) re-triggered the domain bump — observed live as a zero-code
+  version increment. The slug channel is unaffected.
+
 ## [0.16.0] — 2026-12-08
 
 ### Added

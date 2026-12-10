@@ -54,6 +54,10 @@ tasks:
         slug-union-path selection, shadow and zero-match audits,
         selected_by visibility
       story_points: 4
+    - id: 8
+      summary: mirror files are invisible to path triggers — a bump commit
+        is not service work
+      story_points: 2
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
