@@ -1,7 +1,8 @@
 # The full house — the unified voohook.yml of the owlfood monorepo.
 # Three services, three domain patterns (see README.md):
 #   test_project_1 — the shared block + triggers + a text mirror
-#   test_project_2 — the per-service source of truth (conflict-free shape)
+#   test_project_2 — the per-service source of truth (conflict-free shape),
+#                    and the product-neutral emulator (product_neutral, D9)
 #   test_project_3 — the slug-only domain, no triggers (back-compat shape)
 version:
   file: env.yml
@@ -55,6 +56,8 @@ domains:
 
   - name: test_project_2
     match: 'test_project_2'
+    product_neutral: true        # D9: the emulator — its changes never
+                                 # affect the product's ingest contract
     version_files:
       - file: services/test_project_2/release.yml   # the service owns its truth
         key: version

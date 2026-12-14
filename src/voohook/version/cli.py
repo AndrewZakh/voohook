@@ -177,6 +177,8 @@ def _json_payload(result) -> dict:
                 "selected_by": domain.selected_by,
                 "files": list(domain.files),
                 "would_change": bool(domain.files),
+                # D9: presence-as-signal — only neutral domains carry the flag
+                **({"product_neutral": True} if domain.product_neutral else {}),
             }
             for domain in result.domains
         ],

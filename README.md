@@ -207,6 +207,12 @@ silently keep an old label.
   converges on the integration branch.
 - **Tags stay product-only**: domains travel as container image labels,
   stamped by the pipeline from `--json`.
+- **Product-neutral domains** (`product_neutral: true`, D9): a test bench
+  or an emulator bumps, mirrors and converges like any service, but never
+  affects the product's contract — `--json` carries the flag so the
+  pipeline can scope deploys without parsing paths. No behavior change
+  inside voohook: what the flag means downstream is the pipeline's
+  decision.
 - **`--json` is data, not policy**: `domains[]` carries `selected_by`,
   `current`, `next`, `files`, `would_change` — your pipeline decides what
   a bump means: build skip, test gating, deploy scoping.
@@ -264,7 +270,8 @@ from this payload, never from voohook's policy:
 
 `action` is one of `update`, `would-update`, `none`, `skipped`, `error`.
 `--check` is symmetric: exit 1 whenever **any level** — the product or a
-domain — would bump. The domain contract itself:
+domain — would bump. `product_neutral: true` appears only on domains
+declared as such (D9). The domain contract itself:
 [docs/version-domains.md](docs/version-domains.md).
 
 ## The edge contract

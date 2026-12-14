@@ -44,5 +44,7 @@ def test_active_config_exercises_the_full_contract():
         names["test_project_2"].version_files[0].file
         == "services/test_project_2/release.yml"
     ), "tp2 owns its truth"
+    assert names["test_project_2"].product_neutral, "tp2 is the neutral emulator (D9)"
+    assert not names["test_project_1"].product_neutral
     integration = next(c for c in cfg.branch_flow if c.name == "integration")
     assert integration.newest and integration.protected

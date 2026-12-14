@@ -320,6 +320,46 @@ def test_json_reports_domains(repo, git):
     assert domain["bump"] == "minor"
     assert domain["files"] == ["env.yml"]
     assert domain["would_change"] is True
+    assert "product_neutral" not in domain  # D9: presence-as-signal
+
+
+def test_json_marks_product_neutral_domains(repo, git):
+    seed_master_domains(git, repo)
+    (repo / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: test_project_3\n"
+        "    match: test_project_3\n"
+        "    product_neutral: true\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {TP3_KEY}\n",
+        encoding="utf-8",
+    )
+    proc = _json_run(repo, "--dry-run", "--branch", "feature/test_project_3-bench")
+    assert proc.returncode == 0
+    payload = json.loads(proc.stdout)
+    (domain,) = payload["domains"]
+    assert domain["name"] == "test_project_3"
+    assert domain["product_neutral"] is True  # D9: the emulator flag travels
+
+
+def test_product_neutral_must_be_boolean(tmp_path):
+    (tmp_path / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: test_project_1\n"
+        "    match: test_project_1\n"
+        "    product_neutral: 'yes'\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="product_neutral must be a boolean"):
+        load_config(None, repo_root=tmp_path)
 
 
 def test_json_domains_empty_when_no_slug(repo, git):
