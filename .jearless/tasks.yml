@@ -67,7 +67,7 @@ tasks:
         The command surfaces as `voohook version`.
       story_points: 3
     - id: 2
-      summary: version domains — top-level design doc from the Macroscada
+      summary: version domains — top-level design doc from the private monorepo adoption
         case (spec-first, no code)
       story_points: 2
   submodule:
@@ -179,6 +179,10 @@ tasks:
       summary: the user documentation — written last, covering every case
         the sprint learned, nothing missed
       story_points: 2
+    - id: 9
+      summary: scrub residual closed names — the domain tests, BACKLOG,
+        one frozen registry summary
+      story_points: 1
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
