@@ -176,7 +176,9 @@ class DomainConfig:
     mirror forms; the FIRST entry is the domain's source of truth: the live
     base is read from it (at the resolved target ref, falling back to the
     working tree), it is the hand-edit channel and the no-downgrade floor,
-    and every entry is written.
+    and every entry is written. ``product_neutral`` (D9) marks a domain
+    whose changes never affect the product's contract (an emulator, a test
+    bench): it behaves like any domain, and ``--json`` carries the flag.
     """
 
     name: str
@@ -184,6 +186,7 @@ class DomainConfig:
     bump: Optional[str] = None
     triggers: List[TriggerConfig] = field(default_factory=list)
     version_files: List[VersionFileConfig] = field(default_factory=list)
+    product_neutral: bool = False
 
 
 @dataclass
@@ -327,6 +330,8 @@ def _load_domains(cfg: AppConfig, raw: dict, path: Path) -> None:
             )
         if item.get("bump") == "inherited":
             item = {**item, "bump": None}  # the explicit default == no override
+        if "product_neutral" in item and not isinstance(item["product_neutral"], bool):
+            raise ConfigError(f"{path}: domains[{index}]: product_neutral must be a boolean")
         triggers_raw = item.get("triggers")
         if triggers_raw is not None:
             item = {**item, "triggers": _parse_triggers(triggers_raw, path, f"domains[{index}]")}

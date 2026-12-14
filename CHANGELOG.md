@@ -11,6 +11,17 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.18.0] — 2026-12-11
+
+### Added
+- **`product_neutral` per domain (D9)** — the spec's preamble promise made
+  law: a test bench or emulator domain may declare
+  `product_neutral: true`. It bumps, mirrors, converges and is gated
+  exactly like any other domain — no behavior change inside voohook — but
+  `--json` `domains[]` carries the flag (presence-as-signal: the field
+  appears only on neutral domains), so pipelines scope deploys without
+  parsing paths. Data, not policy (D8).
+
 ## [0.17.0] — 2026-12-10
 
 ### Fixed

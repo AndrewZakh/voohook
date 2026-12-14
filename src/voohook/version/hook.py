@@ -403,7 +403,7 @@ def _run_domain(
             cfg.git.remote,
             target_branch,
         )
-        return DomainResult(name=domain.name)
+        return DomainResult(name=domain.name, product_neutral=domain.product_neutral)
 
     if slug:
         kind = domain.bump or (cls.bump if cls.policy == INCREMENT else None)
@@ -427,6 +427,7 @@ def _run_domain(
         local=local,
         version=new_value,
         selected_by=selected_by if cls.policy == INCREMENT else None,
+        product_neutral=domain.product_neutral,
     )
     reference = new_value if new_value is not None else local
     if reference is not None:

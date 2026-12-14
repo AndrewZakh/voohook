@@ -58,6 +58,10 @@ tasks:
       summary: mirror files are invisible to path triggers — a bump commit
         is not service work
       story_points: 2
+    - id: 9
+      summary: 'product_neutral — the emulator flag: bumped normally, invisible
+        to product aggregation (D9)'
+      story_points: 1
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'

@@ -34,6 +34,7 @@ class DomainResult:
     version: Optional[RegexVersion] = None  # None = nothing to write
     files: List[str] = field(default_factory=list)
     selected_by: Optional[str] = None  # "slug" | "paths" | "both" (D2b)
+    product_neutral: bool = False  # D9: carried to --json, presence-as-signal
 
 
 def select_domains(branch: str, domains: List[DomainConfig]) -> List[DomainConfig]:

@@ -176,6 +176,18 @@ did not move, test gating when it did, deploy scoping to the single changed
 service in helm or compose — consumes the json and the manifest diff.
 voohook reports; the pipeline decides.
 
+**D9 — product-neutral domains (2026-12-11).** The preamble's promise made
+law: some services never affect the product's contract — the emulator, the
+test bench. A domain may declare `product_neutral: true`; it bumps, mirrors,
+converges and is gated exactly like any other domain (no D1 surgery — the
+product's rhythm stays the branch classes), but `--json` carries the flag so
+the pipeline can scope deploys without parsing paths. Presence-as-signal:
+the field appears (true) only on domains declared neutral. What the flag
+means downstream — skip the product image, skip the deploy, nothing at all —
+is the pipeline's decision: data, not policy (D8). A neutral-only change on
+a work branch still bumps the product per its class; the flow discipline
+(chore/tech classes) is the existing tool for "this must not release".
+
 ## The configuration shape
 
 Schematic — the exact key set is finalized by core/5 (key-mirrors) and
@@ -207,6 +219,8 @@ domains:
         regex: '^version = "(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$'
   - name: test_project_2
     match: 'test_project_2'
+    product_neutral: true            # D9: the emulator — never affects the
+                                     # product's contract; --json carries it
     version_files:
       - file: env.yml
         key: domains.test_project_2
