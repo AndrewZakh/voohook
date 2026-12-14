@@ -101,7 +101,11 @@ uses for names:
 2. **Selection** stays the D2 union: slug ∪ paths. A domain is
    path-selected iff at least one staged file lands in a non-`ignore`
    trigger. Shared root-level files match no domain's triggers — the
-   product covers them, which is exactly the intent.
+   product covers them, which is exactly the intent. A domain may omit
+   `match` altogether (**path-only**): it never selects by name — the
+   shape sibling-image directories want, where slugs collide by
+   substring; omitting both `match` and `triggers` is a config error
+   (a domain that can never be selected).
 3. **The bump kind**: slug-selected — the class kind (or the domain's
    `bump:` override); the name declares importance. Path-only selected —
    the kind of the EARLIEST non-ignore trigger that matched
@@ -254,6 +258,8 @@ domains:
 | 22 | a bump-only commit (master and mirrors staged, no code) | no path selection — the feedback loop is cut |
 | 23 | a mirror staged beside code | the code fires; the mirror does not |
 | 24 | a slug branch stages only mirrors | selected by slug alone |
+| 25 | a path-only domain (no `match`), the diff touches its code | path-selected, the trigger's kind — the name is blind |
+| 26 | a domain declares neither `match` nor `triggers` | exit 2 — it can never be selected |
 
 ## Non-goals
 
@@ -297,9 +303,12 @@ per fix):
 
 - **core/8 — mirrors invisible to triggers:** the D2b feedback-loop fix —
   the classifier never sees the hook's own output; matrix cases 22–24.
+- **core/10 — path-only domains:** `match` optional when triggers are
+  declared — name-blind selection for sibling-image directories; matrix
+  cases 25–26.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
-the matrix cases 14–24 are enforced by `tests/version/test_triggers.py`,
+the matrix cases 14–26 are enforced by `tests/version/test_triggers.py`,
 the example configs by `tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)
