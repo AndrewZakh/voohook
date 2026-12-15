@@ -29,7 +29,7 @@ from .domains import (
     select_by_paths,
     select_domains,
 )
-from .flow import INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
+from .flow import IGNORE, INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
 from .versions import RegexVersion, VersionError, VersionSpec
 from .yamlfile import VersionFileError, read_key, write_key
 
@@ -207,7 +207,7 @@ def run_hook(
             # the audit's ground truth: tracked files plus what is being
             # committed — a brand-new service directory is not "moved"
             audit_triggers(root, cfg.domains, [*gittools.tracked_files(root), *staged])
-        if has_triggers and cls.policy == INCREMENT:
+        if has_triggers and cls.policy in (INCREMENT, IGNORE):
             for domain in cfg.domains:
                 fired = select_by_paths(domain, staged)
                 if fired is not None:
@@ -217,6 +217,16 @@ def run_hook(
                 domain
                 for domain in cfg.domains
                 if domain.name in slug_matched or domain.name in path_matched
+            ]
+        elif cls.policy == IGNORE:
+            # the class says the PRODUCT stays untouched — but "what a
+            # path-bump means is written in the config" (D2b): an explicit
+            # trigger effect still writes; inherited has no class kind to
+            # take on an ignore branch
+            selected = [
+                domain
+                for domain in cfg.domains
+                if path_matched.get(domain.name, (None, "inherited"))[1] != "inherited"
             ]
         else:
             selected = cfg.domains
@@ -360,7 +370,10 @@ def _run_domain(
     guessed. The no-downgrade rule and coalescing apply per domain. The
     bump kind follows the selection source: the name declares importance
     (slug → the class kind or the domain override); an unnamed passenger
-    (path-only) takes its earliest fired trigger's effect (D2b).
+    (path-only) takes its earliest fired trigger's effect (D2b). On an
+    ignore-class branch only an explicit trigger effect writes (inherited
+    has no class kind to take there), and no domain is ever forced
+    backwards — a hand bump survives the branch.
     """
     master_regex = cfg.version.parse_regex
     first = domain.version_files[0]
@@ -386,7 +399,7 @@ def _run_domain(
     if base is None:
         base = local  # first adoption: the local source of truth is the base
     if base is None:
-        if cls.policy == INCREMENT:
+        if cls.policy != KEEP:
             raise HookError(
                 f"domain {domain.name}: no value for its source of truth "
                 f"({first.file if first.key is not None else first.path}) in "
@@ -405,19 +418,24 @@ def _run_domain(
         )
         return DomainResult(name=domain.name, product_neutral=domain.product_neutral)
 
-    if slug:
-        kind = domain.bump or (cls.bump if cls.policy == INCREMENT else None)
-        selected_by = "slug" if path_effect is None else "both"
+    effect_index, effect = path_effect or (None, "inherited")
+    if cls.policy == IGNORE:
+        # no class kind to inherit on an ignore branch: only the config's
+        # explicit words write — the trigger's effect, or the domain's
+        # own bump override
+        kind = domain.bump or (effect if effect != "inherited" else None)
+    elif slug:
+        kind = domain.bump or cls.bump
     else:
-        effect_index, effect = path_effect or (None, "inherited")
         kind = cls.bump if effect == "inherited" else effect
-        selected_by = "paths"
+    if path_effect is not None:
         log.debug(
             "voohook: domain %s selected by trigger %s (bump %s)",
             domain.name,
             effect_index,
             effect,
         )
+    selected_by = ("slug" if path_effect is None else "both") if slug else "paths"
     new_value = _apply_domain_policy(cls, domain, base, local, kind)
 
     result = DomainResult(
@@ -426,7 +444,7 @@ def _run_domain(
         base=base,
         local=local,
         version=new_value,
-        selected_by=selected_by if cls.policy == INCREMENT else None,
+        selected_by=selected_by if cls.policy != KEEP else None,
         product_neutral=domain.product_neutral,
     )
     reference = new_value if new_value is not None else local
@@ -468,8 +486,10 @@ def _apply_domain_policy(
         if local is None or local.compare(base) < 0:
             return base  # per-domain catch-up, e.g. on the integration branch
         return None
-    if cls.policy == INCREMENT:
-        assert kind is not None
+    if cls.policy == INCREMENT or kind is not None:
+        # an ignore-class branch still bumps a domain whose trigger names
+        # an explicit effect — the config said what the path-bump means
+        assert kind is not None  # an increment class carries a bump kind
         try:
             new_value = base.bump(kind, reset_lower=cls.reset_lower_parts)
         except VersionError as exc:
@@ -485,10 +505,10 @@ def _apply_domain_policy(
             )
             return None
         return new_value
-    # IGNORE: force the target's version
-    if local == base:
-        return None
-    return base
+    # IGNORE without an explicit kind: the class said "version untouched"
+    # — write nothing, and never backwards: a hand bump (the D3 hand-edit
+    # channel) survives the branch
+    return None
 
 
 def _sync_entries(

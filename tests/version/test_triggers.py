@@ -366,3 +366,59 @@ def test_neither_match_nor_triggers_rejected(tmp_path):
     )
     with pytest.raises(ConfigError, match="neither match nor triggers"):
         load_config(None, repo_root=tmp_path)
+
+
+# core/11 — ignore-class branches: an explicit trigger effect still bumps
+# (the product stays untouched), and a hand bump never reverts
+# (matrix cases 27–29)
+def ignore_flow():
+    return [
+        BranchClass(name="master", regex=r"^master$", protected=True, policy="keep"),
+        BranchClass(
+            name="tech",
+            regex=r"^(fix|tech)[-_/.]",
+            target="master",
+            policy="ignore",
+        ),
+    ]
+
+
+def test_explicit_trigger_fires_on_ignore_class(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "fix/security-hardening", cwd=repo)  # no slug: paths only
+    stage(git, repo, "services/tp1/app.py")
+    domain = trigger_domain(
+        "tp1", "tp1", TP1_KEY, TriggerConfig(paths=[r"^services/tp1/"], bump="patch")
+    )
+    result = run_hook(AppConfig(branch_flow=ignore_flow(), domains=[domain]), repo=repo)
+    (one,) = result.domains
+    assert str(one.version) == "v1.0.1"  # the explicit effect: patch
+    assert one.selected_by == "paths"
+    assert read_version(repo) == "v1.2.3"  # the product stays untouched
+
+
+def test_inherited_trigger_on_ignore_class_stays_silent(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "fix/tp1-cleanup", cwd=repo)
+    stage(git, repo, "services/tp1/app.py")
+    domain = trigger_domain("tp1", "tp1", TP1_KEY, CATCH_ALL)
+    result = run_hook(AppConfig(branch_flow=ignore_flow(), domains=[domain]), repo=repo)
+    assert result.domains == []  # inherited has no class kind to take here
+    assert read_version(repo) == "v1.2.3"
+
+
+def test_hand_bump_survives_on_ignore_class(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "fix/security-hardening", cwd=repo)
+    # a hand bump ahead (the D3 hand-edit channel), the master staged alone
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  tp1: v9.9.9\n  tp2: v2.0.0\n", encoding="utf-8"
+    )
+    git("add", "env.yml", cwd=repo)
+    domain = trigger_domain(
+        "tp1", "tp1", TP1_KEY, TriggerConfig(paths=[r"^services/tp1/"], bump="patch")
+    )
+    result = run_hook(AppConfig(branch_flow=ignore_flow(), domains=[domain]), repo=repo)
+    assert result.domains == []  # the master is hook-written: invisible
+    assert "tp1: v9.9.9" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert read_version(repo) == "v1.2.3"

@@ -11,6 +11,20 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.20.0] — 2026-12-15
+
+### Fixed
+- **Ignore-class branches no longer mute or revert domains** (issue #84):
+  the class keeps the *product* untouched, but a trigger that names an
+  explicit effect (`bump: <group>`, `bump: patch`, …) still bumps its
+  domain there — "what a path-bump means is written in the config"
+  (D2b). `inherited` stays silent on such branches (no class kind to
+  take), and `_apply_domain_policy` never writes a domain backwards
+  anymore: a hand bump via the D3 hand-edit channel survives any branch.
+  Previously every declared domain was run under the ignore policy and
+  forced to the target's version — a hand bump was reverted by the hook
+  while the code change rode the commit.
+
 ## [0.19.0] — 2026-12-15
 
 ### Added

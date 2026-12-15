@@ -66,6 +66,10 @@ tasks:
       summary: path-only domains — match is optional when triggers are
         declared; neither is a config error
       story_points: 1
+    - id: 11
+      summary: 'ignore-class branches: explicit trigger effects bump, a hand
+        bump never reverts'
+      story_points: 2
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
