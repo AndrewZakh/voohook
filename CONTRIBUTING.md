@@ -49,7 +49,13 @@ Branch classes are the project's own `branch_flow` ([version-hook.yml](version-h
 |---|---|---|
 | `feature/<area>/<id>-slug` | feature | minor bump off main |
 | `patch/…` | patch | patch bump off main |
-| `tech|chore|docs|ci/…` | tech | version untouched |
+| `chore/<area>/<id>-slug` | tech | version untouched |
+
+The FIRST segment must be a jear type — `feature`, `fix` or `chore`: the
+board's done-derivation reads it from the merge subject, and a branch
+prefixed any other way (`docs/…`, `ci/…`) is a flow class but not a task
+type — its merge is invisible to the board and the card needs a close
+merge (paid for once: docs/9).
 
 ## Pull requests
 
