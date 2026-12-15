@@ -166,6 +166,13 @@ A complete runnable monorepo example lives in
 domain patterns (slug+triggers, per-service truth, slug-only), config
 variants, and a walkthrough — the owl feeds the owl.
 
+Version-file recipes per ecosystem — Cargo.toml and the Cargo.lock
+stanza, `package.json` and both spots of `package-lock.json`, an
+artifactId-anchored `pom.xml` (with `-SNAPSHOT` preserved),
+`gradle.properties`, the SDK-style `.csproj`, CMake, a Dockerfile `ARG` —
+live in [docs/mirror-recipes.md](docs/mirror-recipes.md); every recipe
+is locked by a test.
+
 Eyeball your branch lifecycle: `voohook version --graph` (Mermaid flowchart).
 
 ## Version domains — one repo, many versions
