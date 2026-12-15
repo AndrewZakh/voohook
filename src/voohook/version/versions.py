@@ -64,18 +64,23 @@ class RegexVersion:
     def group(self, name: str) -> Optional[str]:
         return self.match.group(name)
 
-    def numeric_groups(self) -> List[int]:
-        """Values of the numeric named groups, in regex (significance) order."""
-        values = []
+    def numeric_groups(self) -> List[Tuple[int, ...]]:
+        """Numeric components of the named groups, in regex (significance)
+        order. A DOTTED value — the upstream-tracking shape, "3.1.8" —
+        decomposes into its components and orders component-wise; values
+        that are not numeric at all (build marks) do not participate."""
+        values: List[Tuple[int, ...]] = []
         for name in self.spec.group_names:
             value = self.match.group(name)
-            if value is not None and value.isdigit():
-                values.append(int(value))
+            if value is not None and re.fullmatch(r"\d+(?:\.\d+)*", value):
+                values.append(tuple(int(part) for part in value.split(".")))
         return values
 
     def compare(self, other: "RegexVersion") -> int:
-        """Order versions by numeric groups left-to-right; non-numeric groups
-        (build marks) do not participate. Negative/zero/positive like cmp."""
+        """Order versions by numeric groups left-to-right, each group by its
+        numeric components (a dotted group component-wise — so "3.1.8" > "3.1.7");
+        non-numeric groups (build marks) do not participate.
+        Negative/zero/positive like cmp."""
         left, right = self.numeric_groups(), other.numeric_groups()
         if len(left) != len(right):  # only possible with different specs
             raise VersionError("cannot compare versions parsed by different specs")

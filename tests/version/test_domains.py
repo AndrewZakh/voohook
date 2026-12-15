@@ -13,6 +13,7 @@ from voohook.version.config import (
     BranchClass,
     ConfigError,
     DomainConfig,
+    TriggerConfig,
     VersionFileConfig,
     load_config,
 )
@@ -507,3 +508,79 @@ def test_anchored_match_stays_quiet(tmp_path, caplog):
     assert not any(
         "anchor it" in record.message for record in caplog.records
     ), "an anchored match is the canonical form — no warning"
+
+
+# core/14 — the upstream-tracking domain end to end: a hand-set upstream
+# bump survives the floor; a real change still bumps the revision
+# (issue #100, matrix case 33)
+def upstream_domain() -> DomainConfig:
+    return DomainConfig(
+        name="test_project_1",
+        match=None,
+        bump="revision",
+        triggers=[
+            TriggerConfig(paths=[r"^services/tp1/"], bump="revision"),
+        ],
+        version_files=[
+            VersionFileConfig(
+                file="env.yml",
+                key=TP1_KEY,
+                parse_regex=r"^(?P<upstream>\d+\.\d+\.\d+)-(?P<revision>\d+)$",
+            ),
+            VersionFileConfig(
+                path="services/tp1/Dockerfile",
+                regex=r"^ARG CONTENT_VERSION=(?P<upstream>\d+\.\d+\.\d+)-(?P<revision>\d+)$",
+            ),
+        ],
+    )
+
+
+def seed_upstream_shape(git, repo) -> None:
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-2\n", encoding="utf-8"
+    )
+    (repo / "services/tp1").mkdir(parents=True, exist_ok=True)
+    (repo / "services/tp1/Dockerfile").write_text(
+        "FROM alpine:3.24\nARG CONTENT_VERSION=3.1.7-2\nRUN apk add acme\n",
+        encoding="utf-8",
+    )
+    git("add", "-A", cwd=repo)
+    git("commit", "-m", "seed the upstream-tracking shape", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+
+
+def test_hand_set_upstream_survives_the_floor(repo, git):
+    seed_upstream_shape(git, repo)
+    git("checkout", "-b", "feature/acme-3.1.8", cwd=repo)
+    # the developer moves upstream by hand (revision -1) and changes the image
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.8-1\n", encoding="utf-8"
+    )
+    dockerfile = repo / "services/tp1/Dockerfile"
+    dockerfile.write_text(
+        "FROM alpine:3.24\nARG CONTENT_VERSION=3.1.8-1\nRUN apk add socat\n",
+        encoding="utf-8",
+    )
+    git("add", "-A", cwd=repo)
+    result = run_hook(AppConfig(domains=[upstream_domain()]), repo=repo)
+    (one,) = result.domains
+    assert one.selected_by == "paths"  # the RUN line classified as work
+    assert one.version is None  # 3.1.8-1 >= computed 3.1.7-3 — nothing to do
+    assert "test_project_1: 3.1.8-1" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "CONTENT_VERSION=3.1.8-1" in dockerfile.read_text(encoding="utf-8")
+
+
+def test_real_change_still_bumps_the_revision(repo, git):
+    seed_upstream_shape(git, repo)
+    git("checkout", "-b", "feature/acme-socat", cwd=repo)
+    dockerfile = repo / "services/tp1/Dockerfile"
+    dockerfile.write_text(
+        "FROM alpine:3.24\nARG CONTENT_VERSION=3.1.7-2\nRUN apk add socat\n",
+        encoding="utf-8",
+    )
+    git("add", "services/tp1/Dockerfile", cwd=repo)
+    result = run_hook(AppConfig(domains=[upstream_domain()]), repo=repo)
+    (one,) = result.domains
+    assert str(one.version) == "3.1.7-3"  # the revision bump on the same upstream
+    assert "test_project_1: 3.1.7-3" in (repo / "env.yml").read_text(encoding="utf-8")
+    assert "CONTENT_VERSION=3.1.7-3" in dockerfile.read_text(encoding="utf-8")

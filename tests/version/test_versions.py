@@ -77,3 +77,27 @@ def test_compare_ignores_non_numeric_groups():
     rc2 = MARKED.parse("v1.2.3-rc2")
     assert rc1.compare(rc2) == 0
     assert rc1.compare(MARKED.parse("v1.2.4-rc1")) < 0
+
+
+# core/14 — compound numeric groups (the upstream-tracking shape) order
+# component-wise; a hand-set upstream survives the floor (issue #100)
+UPSTREAM = VersionSpec(r"^(?P<upstream>\d+\.\d+\.\d+)-(?P<revision>\d+)$")
+
+
+def test_compare_orders_compound_groups_component_wise():
+    hand = UPSTREAM.parse("3.1.8-1")  # upstream moved by hand, revision reset
+    computed = UPSTREAM.parse("3.1.7-3")  # base + one revision bump
+    assert hand.compare(computed) > 0  # the hand-set upstream is NEWER
+    assert computed.compare(hand) < 0
+
+
+def test_compare_mixed_width_dotted_prefixes():
+    spec = VersionSpec(r"^(?P<up>\d+(?:\.\d+)*)-(?P<rev>\d+)$")
+    assert spec.parse("3.1-2").compare(spec.parse("3.1.0-2")) < 0  # shorter prefix is older
+    assert spec.parse("3.2-1").compare(spec.parse("3.1.9-9")) > 0
+
+
+def test_bump_still_refuses_a_compound_group():
+    with pytest.raises(VersionError, match="is not an integer"):
+        UPSTREAM.parse("3.1.8-1").bump("upstream")
+    assert str(UPSTREAM.parse("3.1.7-2").bump("revision")) == "3.1.7-3"

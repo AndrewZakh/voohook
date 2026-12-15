@@ -78,6 +78,10 @@ tasks:
       summary: anchored-match hygiene — a bare match warns at load,
         owlfood teaches the anchored form
       story_points: 1
+    - id: 14
+      summary: compound numeric groups order component-wise — a hand-set
+        upstream bump survives the floor
+      story_points: 2
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'

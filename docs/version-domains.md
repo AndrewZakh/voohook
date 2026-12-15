@@ -290,6 +290,7 @@ domains:
 | 30 | a real change inside a mirror file (a dependency, a Dockerfile `RUN`) | the file classifies — the passenger is not missed |
 | 31 | a hand edit of only the version value in a mirror | invisible — the catch-up channel is not work |
 | 32 | a bare-word `match` (no regex metacharacters) | load warning: anchor it or go path-only |
+| 33 | a hand-set upstream bump (a dotted group) ahead of base + revision | survives — dotted groups order component-wise |
 
 ## Non-goals
 
