@@ -29,6 +29,14 @@ branch_flow:
     policy: increment
     bump: patch
 
+  # the jear-type fix/<area>/<id>-slug branches: real bug fixes, patch
+  # bumps (paid for by core/14 riding feature/ — a minor for a fix)
+  - name: fix
+    regex: '^fix'
+    target: main
+    policy: increment
+    bump: patch
+
   - name: feature
     regex: '^feat(ure)?'
     target: main

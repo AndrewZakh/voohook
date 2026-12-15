@@ -48,6 +48,7 @@ Branch classes are the project's own `branch_flow` ([version-hook.yml](version-h
 | Branch | Class | Effect on version |
 |---|---|---|
 | `feature/<area>/<id>-slug` | feature | minor bump off main |
+| `fix/<area>/<id>-slug` | fix | patch bump off main |
 | `patch/…` | patch | patch bump off main |
 | `chore/<area>/<id>-slug` | tech | version untouched |
 
