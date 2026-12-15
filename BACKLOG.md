@@ -1,23 +1,20 @@
-# Backlog
-
-Ideas parked on purpose. Work cards live in
-[.jearless/tasks.yml](.jearless/tasks.yml) — the hedgehog keeps the registry;
-this file keeps the thinking that is not a card yet.
-
 ## Open
 
-- **Windows in the CI matrix** — certify the umbrella (`voohook pre-commit` /
-  `pre-push` shell hooks, `install.sh`) on `windows-latest`. More valuable
-  after the merger than it was for either parent: one tool, one matrix.
 - **jearless reads `voohook version --json`** — let `jear changelog`/`report`
   take versions from the machine interface instead of parsing logs.
-- **Version domains / release manifests** — one version key per component in
-  one repository (a private monorepo is the concrete candidate). Deliberately
-  deferred until a second real consumer appears; the exploration draft lives
-  in the parents' history (`auto-version-hook@main:docs/version-domains.md`).
 - **Stale-green CI guidance** — a short doc for target repositories: `--check`
   fetches the target at runtime, so protect the *settings* (required checks on
   the version job), not the badge.
+
+## Shipped (struck 2026-12-15)
+
+- [x] **Windows in the CI matrix** — shipped as v0.15.0
+  (`windows-latest` leg, two real cross-platform bugs found and
+  fixed), on-demand since: `workflow_dispatch` before a release.
+- [x] **Version domains / release manifests** — shipped as
+  v0.12.0–v0.23.0: the D1–D9 contract, path triggers (D2b),
+  path-only domains, the mirror cookbook; docs/version-domains.md is
+  the law.
 
 ## Closed (decision records, merged from the parents)
 
