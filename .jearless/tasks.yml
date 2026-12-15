@@ -70,6 +70,10 @@ tasks:
       summary: 'ignore-class branches: explicit trigger effects bump, a hand
         bump never reverts'
       story_points: 2
+    - id: 12
+      summary: span-aware mirror invisibility — a file is hook-written
+        only when its staged change is solely the lines the hook owns
+      story_points: 3
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
