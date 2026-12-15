@@ -165,6 +165,10 @@ tasks:
       summary: windows-latest in the CI matrix and triage of what breaks
         (migrated from avh 5)
       story_points: 3
+    - id: 8
+      summary: the fix/ class in our own flow — a jear-type branch that
+        patch-bumps
+      story_points: 1
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
