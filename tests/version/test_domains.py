@@ -4,6 +4,7 @@ first-mirror-is-source (docs/version-domains.md, the decided contract)."""
 from __future__ import annotations
 
 import json
+import logging
 
 import pytest
 
@@ -471,3 +472,38 @@ def test_config_accepts_explicit_inherited_bump(tmp_path):
     )
     cfg = load_config(None, repo_root=tmp_path)
     assert cfg.domains[0].bump is None  # the explicit default == no override
+
+
+# core/13 — anchored-match hygiene: a bare match warns (the #81 substring
+# trap), an anchored one stays quiet (matrix case 32)
+def _match_config(tmp_path, match: str) -> None:
+    (tmp_path / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: test_project_1\n"
+        f"    match: '{match}'\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
+        encoding="utf-8",
+    )
+
+
+def test_bare_match_warns_to_anchor(tmp_path, caplog):
+    _match_config(tmp_path, "test_project_1")
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        cfg = load_config(None, repo_root=tmp_path)
+    assert cfg.domains[0].match == "test_project_1"  # it still loads
+    assert any(
+        "anchor it" in record.message for record in caplog.records
+    ), "a bare match must warn at load"
+
+
+def test_anchored_match_stays_quiet(tmp_path, caplog):
+    _match_config(tmp_path, r"(^|/)test_project_1([_-]|$)")
+    with caplog.at_level(logging.WARNING, logger="voohook"):
+        load_config(None, repo_root=tmp_path)
+    assert not any(
+        "anchor it" in record.message for record in caplog.records
+    ), "an anchored match is the canonical form — no warning"

@@ -31,7 +31,7 @@ branch_flow:
 
 domains:
   - name: test_project_1
-    match: 'test_project_1'
+    match: '(^|/)test_project_1([_-]|$)'
     version_files:
       - file: env.yml
         key: domains.test_project_1

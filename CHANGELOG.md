@@ -11,6 +11,19 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.23.0] — 2026-12-15
+
+### Added
+- **Anchored-match hygiene** (issue #81): a bare `match` (no regex
+  metacharacters) warns at load — it matches by substring anywhere in the
+  branch name, and generated names (task slugs) hit it by accident
+  (`…-backlog-shipper-implem` matched `shipper`). The warning teaches the
+  segment-anchored form `(^|/)name([_-]|$)`, or the path-only domain
+  (omit `match`). owlfood and the spec's configuration shape now teach
+  the anchored form. Decided over the alternative — gating the slug by
+  the changeset — which would gut D2's intent channel; the full argument
+  lives in docs/version-domains.md (D2, *Anchor hygiene*).
+
 ## [0.22.0] — 2026-12-15
 
 ### Added

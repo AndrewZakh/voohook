@@ -42,7 +42,7 @@ branch_flow:
 
 domains:
   - name: test_project_1
-    match: 'test_project_1'                 # the slug: the declared intent
+    match: '(^|/)test_project_1([_-]|$)'    # the slug, segment-anchored
     triggers:                               # ordered: first match wins per file
       - paths: ['^services/test_project_1/(.*/)?tests/']
         bump: ignore                        # tests never enter the image
@@ -55,7 +55,7 @@ domains:
         regex: '^version = "(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$'
 
   - name: test_project_2
-    match: 'test_project_2'
+    match: '(^|/)test_project_2([_-]|$)'
     product_neutral: true        # D9: the emulator — its changes never
                                  # affect the product's ingest contract
     version_files:
@@ -63,7 +63,7 @@ domains:
         key: version
 
   - name: test_project_3
-    match: 'test_project_3'                 # no triggers: slug-only, as in D2
+    match: '(^|/)test_project_3([_-]|$)'    # no triggers: slug-only, as in D2
     version_files:
       - file: env.yml
         key: domains.test_project_3

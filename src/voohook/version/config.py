@@ -86,6 +86,10 @@ def _shadow_warning(chosen: Optional[Path], repo_root: Path) -> None:
 
 DEFAULT_PARSE_REGEX = r"^v(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)$"
 
+# a match pattern with none of these is a bare word: substring semantics
+# anywhere in the branch name (the #81 trap the anchor warning teaches)
+_REGEX_META = re.compile(r"[\^$.*+?()\[\]{}|\\]")
+
 
 def _default_flow() -> List[BranchClass]:
     """v1.0.0: the default graph is trunk-based (feature -> main, no staging).
@@ -572,6 +576,16 @@ def _validate_domains(cfg: AppConfig, spec: VersionSpec, where: str) -> None:
         label = f"domains[{domain.name}]"
         if domain.match is not None:
             require_regex(domain.match, f"{label}.match", where)
+            if not _REGEX_META.search(domain.match):
+                log.warning(
+                    "voohook: %s: %s.match %r matches by substring anywhere "
+                    "in the branch name — generated names (task slugs) hit "
+                    "it by accident (issue #81); anchor it (e.g. "
+                    "'(^|/)name([_-]|$)') or go path-only (omit match)",
+                    where,
+                    label,
+                    domain.match,
+                )
         elif not domain.triggers:
             raise ConfigError(
                 f"{where}: {label}: declares neither match nor triggers — "

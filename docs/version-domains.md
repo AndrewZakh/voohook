@@ -76,6 +76,17 @@ test_product's own case: `feature/tooling-2/test_project_1_ingestion_policy` bum
 the product minor (the `feature` class) and the test_project_1 domain (the slug) —
 whatever files the commit touches.
 
+*Anchor hygiene (2026-12-15, issue #81).* The intent channel assumes names
+written by humans; generated names (task slugs) carry dictionary words that
+collide by substring — `…-backlog-shipper-implem` matched `shipper`. A bare
+`match` (no regex metacharacters) therefore warns at load: anchor it to
+branch segments — `(^|/)shipper([_-]|$)` matches `feature/shipper-security`
+but not `…-backlog-shipper-implem` — or go path-only (omit `match`; D2b).
+This was decided over the alternative — gating the slug by the changeset
+(`slug ∩ paths`) — which would gut the intent channel: for a domain with
+triggers the slug would add nothing over paths, and a strategy branch for
+a service (matrix case 4) could never bump it.
+
 **D2b — path triggers: the passenger amendment (2026-12-08).** A work branch
 often carries **passengers** — work started on test_project_3 had to retouch
 test_project_1 slightly. Slug selection is structurally blind to them, and
@@ -222,7 +233,7 @@ branch_flow:                       # trunk, feature, hotfix, integration …
   # …
 domains:
   - name: test_project_1
-    match: 'test_project_1'               # the branch-name slug
+    match: '(^|/)test_project_1([_-]|$)'  # the slug, segment-anchored
     bump: inherited                # the default; an override is explicit
     triggers:                      # D2b: ordered, first match wins per file
       - paths: ['^services/test_project_1/(.*/)?tests/']
@@ -235,7 +246,7 @@ domains:
       - path: services/test_project_1/pyproject.toml
         regex: '^version = "(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)"$'
   - name: test_project_2
-    match: 'test_project_2'
+    match: '(^|/)test_project_2([_-]|$)'
     product_neutral: true            # D9: the emulator — never affects the
                                      # product's contract; --json carries it
     version_files:
@@ -278,6 +289,7 @@ domains:
 | 29 | a hand bump ahead on an ignore-class branch | survives — a domain is never written backwards |
 | 30 | a real change inside a mirror file (a dependency, a Dockerfile `RUN`) | the file classifies — the passenger is not missed |
 | 31 | a hand edit of only the version value in a mirror | invisible — the catch-up channel is not work |
+| 32 | a bare-word `match` (no regex metacharacters) | load warning: anchor it or go path-only |
 
 ## Non-goals
 
@@ -330,9 +342,12 @@ per fix):
 - **core/12 — span-aware invisibility:** hook-written means the LINES the
   hook owns, not the whole file — a real change inside a mirror file
   classifies again (the #83 over-correction of #75); matrix cases 30–31.
+- **core/13 — anchored-match hygiene:** a bare `match` warns at load
+  (the #81 substring trap); owlfood and the config shape teach the
+  anchored form; matrix case 32.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
-the matrix cases 14–31 are enforced by `tests/version/test_triggers.py`,
+the matrix cases 14–32 are enforced by `tests/version/test_triggers.py`,
 the example configs by `tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)
