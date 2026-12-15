@@ -156,6 +156,23 @@ service's `pyproject.toml`, an image-label source file. Key-mirrors are a
 global mechanism (core/5): `key` beside `regex`, available to the product
 version too.
 
+*First adoption is a declaration, not a bump (2026-12-15, issue #104).*
+When the target gives no anchor for a domain, the local value IS the anchor:
+the hook leaves it alone on the adoption commit and syncs the mirrors to it.
+"No anchor" is two states — the target carries no value for the domain yet,
+or a value the declared format cannot read while the working tree already
+speaks the new one (the branch IS the format migration). The seed is never
+bumped: it used to be re-bumped on every run until the merge, and the CI
+gate — which stages the merge request as `HEAD := target` — could not pass
+the adoption diff at all. A value that parses nowhere (target and tree both
+unreadable) still blocks loudly; so does a text mirror the regex cannot
+match — the hook never rewrites what it cannot read. Hence the recipe for a
+format migration: move the key AND the mirror to the new format in the same
+commit. A mirror line is the hook's when EITHER of its forms matches: a line
+under the mirror's literal prefix with a version-shaped tail is the version
+line whatever the tag format, so a format-only change (`3.1.7` → `3.1.7-1`)
+is not classified as work.
+
 *The conflict trade-off.* A shared `domains:` block means parallel features
 for the same service touch adjacent lines — git conflicts on merge that a
 human resolves (the hook re-checks the result). When that friction bites,
@@ -291,6 +308,11 @@ domains:
 | 31 | a hand edit of only the version value in a mirror | invisible — the catch-up channel is not work |
 | 32 | a bare-word `match` (no regex metacharacters) | load warning: anchor it or go path-only |
 | 33 | a hand-set upstream bump (a dotted group) ahead of base + revision | survives — dotted groups order component-wise |
+| 34 | first adoption: the target carries no value, the seed is staged | declared, not bumped — the same index is stable on every run |
+| 35 | the adoption merge request, staged `HEAD := target`, after the hook | the gate passes |
+| 36 | only the tag FORMAT of a mirror line changes (`3.1.7` → `3.1.7-1`) | not work — the domain does not fire |
+| 37 | a format migration: the target's value does not parse, the tree's does | declared — the branch is the migration |
+| 38 | the key migrated, the mirror left in the old format, plus a real change | exit 1 — the hook does not rewrite what it cannot read |
 
 ## Non-goals
 
@@ -346,10 +368,18 @@ per fix):
 - **core/13 — anchored-match hygiene:** a bare `match` warns at load
   (the #81 substring trap); owlfood and the config shape teach the
   anchored form; matrix case 32.
+- **core/14 — compound numeric groups:** a dotted group value orders
+  component-wise; matrix case 33.
+- **core/15 — first adoption is a declaration:** the seed is the anchor,
+  a format migration declares itself, a mirror line is the hook's when
+  either form matches; matrix cases 34–38.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
 the matrix cases 14–32 are enforced by `tests/version/test_triggers.py`,
-the example configs by `tests/version/test_example_configs.py`.
+the domain engine cases (1–13, 34–38) by `tests/version/test_domains.py`,
+case 33 by `tests/version/test_versions.py` (the ordering) and
+`tests/version/test_domains.py` (end to end), the example configs by
+`tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)
 

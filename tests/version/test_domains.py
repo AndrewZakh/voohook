@@ -152,8 +152,10 @@ def test_hand_edit_forward_is_kept(repo, git):
     assert "test_project_1: v9.9.9" in (repo / "env.yml").read_text(encoding="utf-8")
 
 
-def test_adoption_uses_the_local_source_when_the_target_lacks_it(repo, git):
-    # master carries no domain keys yet; the working tree declares one
+def test_first_adoption_declares_the_local_value_it_does_not_bump_it(repo, git):
+    # master carries no domain keys yet; the working tree declares one.
+    # The seed is the ANCHOR (core/15, issue #104): bumping it re-bumped it
+    # on every run and the CI gate could never pass the adoption diff.
     git("checkout", "-b", "feature/test_project_1-first", cwd=repo)
     (repo / "env.yml").write_text(
         "version: v1.2.3\ndomains:\n  test_project_1: v1.0.0\n", encoding="utf-8"
@@ -161,7 +163,10 @@ def test_adoption_uses_the_local_source_when_the_target_lacks_it(repo, git):
     stage_change(git, repo)
     result = run_hook(AppConfig(domains=[tp1_domain()]), repo=repo)
     (domain,) = result.domains
-    assert str(domain.version) == "v1.1.0"
+    assert domain.version is None  # a declaration, not a bump
+    assert str(domain.base) == "v1.0.0" and str(domain.local) == "v1.0.0"
+    assert domain.files == []  # nothing to write: the gate passes the diff
+    assert "test_project_1: v1.0.0" in (repo / "env.yml").read_text(encoding="utf-8")
 
 
 def test_missing_source_of_truth_blocks(repo, git):
@@ -584,3 +589,191 @@ def test_real_change_still_bumps_the_revision(repo, git):
     assert str(one.version) == "3.1.7-3"  # the revision bump on the same upstream
     assert "test_project_1: 3.1.7-3" in (repo / "env.yml").read_text(encoding="utf-8")
     assert "CONTENT_VERSION=3.1.7-3" in dockerfile.read_text(encoding="utf-8")
+
+
+# core/15 — first adoption is a DECLARATION, not a bump (issue #104, matrix
+# cases 34–36). The upstream-revision shape: major.minor.patch-revision, a
+# Dockerfile ARG mirror, a path-only domain.
+UPSTREAM_REVISION = r"^(?P<major>\d+)\.(?P<minor>\d+)\.(?P<patch>\d+)-(?P<revision>\d+)$"
+ARG_REGEX = r"^ARG CONTENT_VERSION=" + UPSTREAM_REVISION[1:]
+ADOPTION_CONFIG = f"""version:
+  file: env.yml
+  key: version
+domains:
+  - name: test_project_1
+    bump: revision
+    triggers:
+      - paths: ['^services/test_project_1/']
+        bump: revision
+    version_files:
+      - file: env.yml
+        key: {TP1_KEY}
+        parse_regex: '{UPSTREAM_REVISION}'
+      - path: services/test_project_1/Dockerfile
+        regex: '{ARG_REGEX}'
+"""
+
+
+def image_domain() -> DomainConfig:
+    return DomainConfig(
+        name="test_project_1",
+        match=None,
+        bump="revision",
+        triggers=[TriggerConfig(paths=[r"^services/test_project_1/"], bump="revision")],
+        version_files=[
+            VersionFileConfig(file="env.yml", key=TP1_KEY, parse_regex=UPSTREAM_REVISION),
+            VersionFileConfig(path="services/test_project_1/Dockerfile", regex=ARG_REGEX),
+        ],
+    )
+
+
+def dockerfile(repo, literal: str, tail: str = "RUN apk add demo\n") -> None:
+    (repo / "services/test_project_1").mkdir(parents=True, exist_ok=True)
+    (repo / "services/test_project_1/Dockerfile").write_text(
+        f"FROM alpine:3.24\nARG CONTENT_VERSION={literal}\n{tail}", encoding="utf-8"
+    )
+
+
+def seed_image_on_trunk(git, repo, literal: str, key: str | None = None) -> None:
+    """Commit an image (and optionally the domain key) on the trunk."""
+    dockerfile(repo, literal)
+    if key is not None:
+        (repo / "env.yml").write_text(
+            f"version: v1.2.3\ndomains:\n  test_project_1: {key}\n", encoding="utf-8"
+        )
+    git("add", "-A", cwd=repo)
+    git("commit", "-m", "seed the image", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+
+
+def test_adoption_seed_is_the_anchor_and_stays_it(repo, git):
+    seed_image_on_trunk(git, repo, "3.1.7-1")  # the trunk carries NO domain key
+    git("checkout", "-b", "feature/adopt", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.7-1", "RUN apk add curl\n")  # a real change
+    git("add", "-A", cwd=repo)
+    cfg = AppConfig(domains=[image_domain()])
+    first = run_hook(cfg, repo=repo)
+    (domain,) = first.domains
+    assert domain.selected_by == "paths"  # the RUN line is work
+    assert domain.version is None and str(domain.base) == "3.1.7-1"
+    assert "test_project_1: 3.1.7-1" in (repo / "env.yml").read_text(encoding="utf-8")
+    # the same index, the hook again: nothing moves (it used to be -2, then -3)
+    second = run_hook(cfg, repo=repo)
+    assert second.domains[0].version is None
+    assert "test_project_1: 3.1.7-1" in (repo / "env.yml").read_text(encoding="utf-8")
+
+
+def test_adoption_merge_request_passes_the_gate(repo, git):
+    seed_image_on_trunk(git, repo, "3.1.7-1", key=None)  # the trunk carries no key
+    # the config lands AFTER the seed: the seed's `git add -A` would take it
+    (repo / ".version-hook.yml").write_text(ADOPTION_CONFIG, encoding="utf-8")
+    git("add", ".version-hook.yml", cwd=repo)
+    git("commit", "-m", "adopt domains", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+    git("checkout", "-b", "feature/adopt", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-9\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.7-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    # the pre-commit hook on the adoption commit — reading the SAME config
+    # file the gate will read (run_hook takes an object; it does not load)
+    run_hook(load_config(None, repo_root=repo), repo=repo)
+    git("commit", "-qm", "adoption", cwd=repo)
+    git("push", "-q", "origin", "feature/adopt", cwd=repo)
+    # the CI job's staging: HEAD := the target, the index := the branch
+    git("fetch", "-q", "origin", cwd=repo)
+    git("reset", "-q", "--soft", "origin/master", cwd=repo)
+    proc = _check(repo, "--no-fetch", "--branch", "feature/adopt")
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_format_change_of_the_mirror_line_is_not_work(repo, git):
+    seed_image_on_trunk(git, repo, "3.1.7", key="3.1.7-1")  # the domain IS adopted
+    git("checkout", "-b", "feature/reformat", cwd=repo)
+    # only the tag FORMAT of the mirror line changes; its value equals the anchor
+    dockerfile(repo, "3.1.7-1")
+    git("add", "services/test_project_1/Dockerfile", cwd=repo)
+    result = run_hook(AppConfig(domains=[image_domain()]), repo=repo)
+    assert result.domains == []  # the version line under another format
+
+
+def test_format_migration_declares_itself(repo, git):
+    # the trunk speaks the OLD format; this branch moves it to the new one —
+    # the key AND the mirror, edited by hand in the same commit
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7\n", encoding="utf-8"
+    )
+    seed_image_on_trunk(git, repo, "3.1.7")
+    git("checkout", "-b", "feature/migrate", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.7-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    (domain,) = run_hook(AppConfig(domains=[image_domain()]), repo=repo).domains
+    assert domain.version is None and str(domain.base) == "3.1.7-1"
+
+
+def test_migration_key_only_does_not_select_the_domain(repo, git):
+    # the first step a human takes: move the key, stage it alone. Nothing of
+    # the domain changed, so the domain is not selected and the unreadable
+    # mirror is never touched — the commit goes through (decided with the
+    # owner: the hook does not rewrite a mirror it cannot read).
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7\n", encoding="utf-8"
+    )
+    seed_image_on_trunk(git, repo, "3.1.7")
+    git("checkout", "-b", "feature/migrate", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-1\n", encoding="utf-8"
+    )
+    git("add", "env.yml", cwd=repo)
+    result = run_hook(AppConfig(domains=[image_domain()]), repo=repo)
+    assert result.domains == []  # env.yml is hook-written: not work
+
+
+def test_migration_with_the_mirror_left_old_and_a_real_change_blocks(repo, git):
+    # the same branch now carries a REAL change of the image: the domain is
+    # selected, its declaration syncs the mirrors — and the mirror still
+    # speaks the old format, which the regex cannot read. That stays a LOUD
+    # block (rot must be loud); the recipe: move the key and the mirror in
+    # the same commit (test_format_migration_declares_itself).
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7\n", encoding="utf-8"
+    )
+    seed_image_on_trunk(git, repo, "3.1.7")
+    git("checkout", "-b", "feature/migrate", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.7", "RUN apk add curl\n")  # the mirror line is UNTOUCHED
+    git("add", "-A", cwd=repo)
+    with pytest.raises(HookError, match="no match for version_files regex"):
+        run_hook(AppConfig(domains=[image_domain()]), repo=repo)
+
+
+def test_unreadable_on_the_target_and_absent_in_the_tree_still_blocks(repo, git):
+    # the trunk's value does not parse under the declared format and the
+    # tree carries NO value at all: nothing anchors the domain — rot stays loud
+    seed_image_on_trunk(git, repo, "3.1.7-1", key="not-a-version")
+    git("checkout", "-b", "feature/rot", cwd=repo)
+    (repo / "env.yml").write_text("version: v1.2.3\n", encoding="utf-8")  # key removed
+    dockerfile(repo, "3.1.7-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    with pytest.raises(HookError, match="cannot read the base"):
+        run_hook(AppConfig(domains=[image_domain()]), repo=repo)
+
+
+def test_unreadable_in_the_tree_still_blocks(repo, git):
+    # the value that does not parse is in the working tree itself — the
+    # existing source-of-truth read reports it, before any adoption logic
+    seed_image_on_trunk(git, repo, "3.1.7-1", key="not-a-version")
+    git("checkout", "-b", "feature/rot", cwd=repo)
+    dockerfile(repo, "3.1.7-1", "RUN apk add curl\n")
+    git("add", "services/test_project_1/Dockerfile", cwd=repo)
+    with pytest.raises(HookError, match="cannot read its source of truth"):
+        run_hook(AppConfig(domains=[image_domain()]), repo=repo)
