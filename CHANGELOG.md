@@ -11,6 +11,19 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.22.0] — 2026-12-15
+
+### Added
+- **The mirror cookbook** ([docs/mirror-recipes.md](docs/mirror-recipes.md),
+  issue #82): version-file recipes per ecosystem — Python, Rust
+  (Cargo.toml + the two-line Cargo.lock stanza that keeps
+  `cargo build --locked` green), Node (package.json and both version
+  spots of package-lock.json, first-match protecting dependencies),
+  Maven (artifactId-anchored, `-SNAPSHOT` preserved), Gradle, the
+  SDK-style csproj, CMake, a Dockerfile `ARG`, Go. Every recipe is
+  locked by a test against a realistic fixture — the cookbook cannot
+  rot.
+
 ## [0.21.0] — 2026-12-15
 
 ### Fixed
