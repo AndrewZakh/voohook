@@ -199,6 +199,10 @@ tasks:
       summary: scrub residual closed names — the domain tests, BACKLOG,
         one frozen registry summary
       story_points: 1
+    - id: 10
+      summary: the mirror cookbook — version-file recipes per ecosystem,
+        every pattern locked by a test
+      story_points: 2
   release:
     - id: 1
       summary: 'dogfood self-versioning, release 0.1.0, reserve the name on
