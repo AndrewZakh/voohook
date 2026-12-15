@@ -82,6 +82,11 @@ tasks:
       summary: compound numeric groups order component-wise — a hand-set
         upstream bump survives the floor
       story_points: 2
+    - id: 15
+      summary: first adoption is a declaration, not a bump — the seed is
+        the anchor; a format migration declares itself; a mirror line is
+        the hook's when either form matches
+      story_points: 4
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
