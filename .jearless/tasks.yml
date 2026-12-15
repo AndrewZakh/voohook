@@ -74,6 +74,10 @@ tasks:
       summary: span-aware mirror invisibility — a file is hook-written
         only when its staged change is solely the lines the hook owns
       story_points: 3
+    - id: 13
+      summary: anchored-match hygiene — a bare match warns at load,
+        owlfood teaches the anchored form
+      story_points: 1
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
