@@ -111,10 +111,17 @@ uses for names:
    the kind of the EARLIEST non-ignore trigger that matched
    (`bump: inherited` resolves against the branch class, `bump: patch`
    makes every passenger a patch, `bump: ignore` carves files out).
-   No magic: what a path-bump means is written in the config.
+   No magic: what a path-bump means is written in the config. On an
+   **ignore-class** branch (the class that keeps the *product* untouched)
+   an explicit trigger effect still writes — the config said what the
+   path-bump means — while `inherited` has no class kind to take there
+   and stays silent; and no domain is ever written backwards: a hand
+   bump (the D3 hand-edit channel) survives any branch.
 4. **Convergence untouched** (D5): triggers only sharpen selection on
    work branches; the integration train still catches up the whole
-   manifest.
+   manifest. Convergence is the *keep* classes; an ignore-class branch
+   bumps a domain only through an explicit trigger effect and forces
+   nothing.
 5. **Back-compat**: a domain without `triggers:` behaves exactly as D2.
 6. **Rot is loud**: regexes compile at load (exit 2); an include trigger
    matching no tracked file warns "has the service moved?" on every run
@@ -260,6 +267,9 @@ domains:
 | 24 | a slug branch stages only mirrors | selected by slug alone |
 | 25 | a path-only domain (no `match`), the diff touches its code | path-selected, the trigger's kind — the name is blind |
 | 26 | a domain declares neither `match` nor `triggers` | exit 2 — it can never be selected |
+| 27 | an ignore-class branch, the trigger names an explicit kind | the domain bumps with it; the product untouched |
+| 28 | an ignore-class branch, the trigger says `inherited` | no domain bump — nothing to inherit |
+| 29 | a hand bump ahead on an ignore-class branch | survives — a domain is never written backwards |
 
 ## Non-goals
 
@@ -306,9 +316,12 @@ per fix):
 - **core/10 — path-only domains:** `match` optional when triggers are
   declared — name-blind selection for sibling-image directories; matrix
   cases 25–26.
+- **core/11 — ignore-class branches:** explicit trigger effects write
+  while the product stays untouched; no domain is ever forced backwards
+  (a hand bump survives); matrix cases 27–29.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
-the matrix cases 14–26 are enforced by `tests/version/test_triggers.py`,
+the matrix cases 14–29 are enforced by `tests/version/test_triggers.py`,
 the example configs by `tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)
