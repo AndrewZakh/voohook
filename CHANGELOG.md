@@ -11,6 +11,26 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.24.1] — 2026-12-15
+
+### Fixed
+- **First adoption is a declaration, not a bump** (issue #104): when the
+  target gives a domain no anchor, the local value IS the anchor — the
+  seed is left alone on the adoption commit instead of being re-bumped on
+  every run until the merge, and the CI gate can pass the adoption merge
+  request (it stages it as `HEAD := target` and used to ask for one more
+  bump whatever the seed).
+- **A format migration declares itself.** "No anchor" covers a target
+  value the declared format cannot read while the working tree already
+  speaks the new one: the branch is the migration. A value that parses
+  nowhere still blocks loudly, and so does a text mirror the regex cannot
+  match — the hook never rewrites what it cannot read (the recipe: move
+  the key and the mirror in the same commit).
+- **A mirror line is the hook's under either form.** A line under the
+  mirror's literal prefix with a version-shaped tail counts as the
+  version line whatever the tag format, so a format-only change
+  (`3.1.7` → `3.1.7-1`) is no longer classified as work.
+
 ## [0.24.0] — 2026-12-15
 
 ### Fixed

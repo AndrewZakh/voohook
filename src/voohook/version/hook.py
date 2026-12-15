@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from ..core import git as gittools
-from .config import AppConfig, DomainConfig, VersionFileConfig
+from .config import AppConfig, DomainConfig, VersionFileConfig, _literal_prefix
 from .domains import (
     DomainResult,
     audit_triggers,
@@ -359,7 +359,18 @@ def _hook_written_specs(cfg: AppConfig) -> dict:
         if entry.file is not None:
             add(entry.file, ("key", entry.key))
         elif entry.path is not None:
-            add(entry.path, ("regex", re.compile(entry.regex, re.MULTILINE)))
+            add(
+                entry.path,
+                (
+                    "regex",
+                    re.compile(entry.regex, re.MULTILINE),
+                    # the literal a mirror line starts with (ARG X=, version = ")
+                    # — a line is the hook's when its TAIL is a version under
+                    # this literal, whatever the tag format: a format change
+                    # (3.1.7 -> 3.1.7-1) is still the version line (core/15)
+                    _literal_prefix(entry.regex),
+                ),
+            )
     return specs
 
 
@@ -378,26 +389,40 @@ def _hook_only_change(root: Path, rel: str, specs: list) -> bool:
     )
 
 
+# the tail of a mirror line under its literal: digits and dots, with an
+# optional -revision suffix (3.1.7, 3.1.7-1, v1.2.3)
+_VERSION_TAIL = re.compile(r"v?\d+(?:\.\d+)*(?:-\d+)?")
+
+
 def _without_hook_lines(text: str, specs: list) -> str:
-    """The text minus every line a spec's match covers (a multi-line
-    regex match — a Cargo.lock stanza — covers all of its lines)."""
+    """The text minus every line a spec's match covers (a multi-line match
+    — a Cargo.lock stanza — covers all of its lines). A text mirror also
+    owns a line that does not match its regex only because the tag FORMAT
+    differs: the same literal prefix, a version-shaped tail."""
     cut: set = set()
-    for kind, locator in specs:
-        if kind == "regex":
-            for m in locator.finditer(text):
-                if m.end() <= m.start():
-                    continue
-                first = text.count("\n", 0, m.start())
-                last = text.count("\n", 0, m.end() - 1)
-                cut.update(range(first, last + 1))
-        else:
+    lines = text.splitlines(keepends=True)
+    for spec in specs:
+        kind, locator, *rest = spec
+        if kind != "regex":
             line = find_key_line(text, locator)
             if line is not None:
                 cut.add(line)
-    return "".join(
-        line for index, line in enumerate(text.splitlines(keepends=True))
-        if index not in cut
-    )
+            continue
+        for m in locator.finditer(text):
+            if m.end() <= m.start():
+                continue
+            first = text.count("\n", 0, m.start())
+            last = text.count("\n", 0, m.end() - 1)
+            cut.update(range(first, last + 1))
+        prefix = rest[0] if rest else ""
+        if not prefix:
+            continue  # no literal to recognise a reformatted line by
+        offset = len(prefix)
+        for index, raw in enumerate(lines):
+            body = raw.rstrip("\r\n")
+            if body.startswith(prefix) and _VERSION_TAIL.fullmatch(body[offset:]):
+                cut.add(index)
+    return "".join(line for index, line in enumerate(lines) if index not in cut)
 
 
 def _run_domain(
@@ -429,16 +454,17 @@ def _run_domain(
     first = domain.version_files[0]
 
     base: Optional[RegexVersion] = None
+    base_unparsable: Optional[str] = None
     if target_branch is not None:
         try:
             base = entry_value_at_ref(
                 root, f"{cfg.git.remote}/{target_branch}", first, master_regex
             )
         except (VersionError, VersionFileError) as exc:
-            raise HookError(
-                f"domain {domain.name}: cannot read the base in "
-                f"{cfg.git.remote}/{target_branch}: {exc}"
-            ) from exc
+            # the target carries a value the declared format cannot read —
+            # a format migration when the tree already speaks the new
+            # format (handled below), rot otherwise (re-raised below)
+            base_unparsable = str(exc)
     try:
         local = entry_value_in_worktree(root, first, master_regex)
     except (VersionError, VersionFileError) as exc:
@@ -446,8 +472,43 @@ def _run_domain(
             f"domain {domain.name}: cannot read its source of truth "
             f"({first.file if first.key is not None else first.path}): {exc}"
         ) from exc
+    if base is None and local is not None and cls.policy != KEEP:
+        # FIRST ADOPTION IS A DECLARATION, NOT A BUMP (core/15). The target
+        # gives no anchor — it carries no value for the domain yet, or one
+        # the declared format cannot read while the tree already speaks it
+        # (this branch IS the format migration). The local value is the
+        # anchor: the seed is not bumped (it was re-bumped on every run
+        # until the merge), and the CI gate can pass the adoption diff.
+        log.info(
+            "voohook: %s: domain %s: declared here — %s is the anchor (%s)",
+            branch,
+            domain.name,
+            local,
+            "the target carries no value for it yet"
+            if base_unparsable is None
+            else "the target's value does not parse under the declared "
+            "format: " + base_unparsable,
+        )
+        return DomainResult(
+            name=domain.name,
+            base=local,
+            local=local,
+            version=None,
+            selected_by=("slug" if path_effect is None else "both")
+            if slug
+            else "paths",
+            product_neutral=domain.product_neutral,
+            files=_sync_entries(root, cfg, domain.version_files, local, dry_run),
+        )
+    if base is None and base_unparsable is not None:
+        # the target's value does not parse and the tree has no readable
+        # value either: nothing anchors this domain — rot must stay loud
+        raise HookError(
+            f"domain {domain.name}: cannot read the base in "
+            f"{cfg.git.remote}/{target_branch}: {base_unparsable}"
+        )
     if base is None:
-        base = local  # first adoption: the local source of truth is the base
+        base = local  # a keep-class branch: convergence starts from the tree
     if base is None:
         if cls.policy != KEEP:
             raise HookError(

@@ -6,10 +6,13 @@ plus a `regex` whose **named groups** (a subset of the master's
 `replace_all`; YAML keys use the `file`+`key` form. Three rules hold
 everywhere:
 
-1. **The hook owns only the matched lines** (span-aware, core/12): the
+1. **The hook owns only the version lines** (span-aware, core/12): the
    rest of the file is yours — dependencies, build config, `RUN` lines
    survive every bump untouched, and a real edit to them classifies as
-   work when the file is also a trigger path.
+   work when the file is also a trigger path. A version line is the
+   hook's under either of its forms — the regex match, or the same
+   literal prefix with a version-shaped tail — so changing only the tag's
+   format is not work.
 2. **Everything outside the groups is decoration and survives** — a
    `-SNAPSHOT` suffix, quotes, commas, the `v` of the master's own
    format never leak into the mirror.
@@ -128,6 +131,16 @@ the `ARG` regex — see
 dotted `upstream` group orders component-wise (`3.1.8-1` > `3.1.7-3`),
 so a hand-set upstream move survives the no-downgrade floor; it cannot
 be bumped — the upstream moves by hand, the revision by the hook.
+
+**Adopting and migrating.** The first commit that declares a domain is a
+declaration, not a bump: seed the key with the value that is already
+deployed and the hook leaves it alone — the adoption merge request passes
+the gate. To change the tag FORMAT later (`3.1.7` → `3.1.7-1`), move the
+key **and** every mirror to the new format in the same commit: the hook
+never rewrites a mirror its regex cannot read, so a mirror left in the
+old format blocks loudly as soon as the image itself changes. A mirror
+line whose only change is the format is still the version line — it is
+not classified as work.
 
 ## Go
 
