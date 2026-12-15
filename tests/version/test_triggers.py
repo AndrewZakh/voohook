@@ -329,3 +329,40 @@ def test_slug_selects_even_when_only_mirrors_are_staged(repo, git):
     (one,) = result.domains
     assert one.selected_by == "slug"  # the name is the intent channel
     assert str(one.version) == "v1.1.0"
+
+
+# core/10 — path-only domains: match omitted, triggers declared; the name
+# is blind, the staged paths are the whole truth (matrix cases 25–26)
+def test_path_only_domain_fires_by_paths(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "feature/login", cwd=repo)
+    stage(git, repo, "services/tp1/app.py")
+    domain = trigger_domain("tp1", None, TP1_KEY, CARVE_TESTS, CATCH_ALL)
+    result = run_hook(AppConfig(domains=[domain]), repo=repo)
+    (one,) = result.domains
+    assert one.selected_by == "paths"
+    assert str(one.version) == "v1.1.0"
+
+
+def test_path_only_domain_is_blind_to_the_branch_name(repo, git):
+    seed_master(git, repo)
+    git("checkout", "-b", "feature/tp1-and-tp1-nuitka-refactor", cwd=repo)
+    stage(git, repo, "services/other/app.py")  # the sibling-collision shape
+    domain = trigger_domain("tp1", None, TP1_KEY, CARVE_TESTS, CATCH_ALL)
+    result = run_hook(AppConfig(domains=[domain]), repo=repo)
+    assert result.domains == []  # the name said tp1; the paths said nothing
+
+
+def test_neither_match_nor_triggers_rejected(tmp_path):
+    (tmp_path / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: tp1\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="neither match nor triggers"):
+        load_config(None, repo_root=tmp_path)

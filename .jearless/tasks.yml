@@ -62,6 +62,10 @@ tasks:
       summary: 'product_neutral — the emulator flag: bumped normally, invisible
         to product aggregation (D9)'
       story_points: 1
+    - id: 10
+      summary: path-only domains — match is optional when triggers are
+        declared; neither is a config error
+      story_points: 1
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
@@ -71,8 +75,8 @@ tasks:
         The command surfaces as `voohook version`.
       story_points: 3
     - id: 2
-      summary: version domains — top-level design doc from the private monorepo adoption
-        case (spec-first, no code)
+      summary: version domains — top-level design doc from the private
+        monorepo adoption case (spec-first, no code)
       story_points: 2
   submodule:
     - id: 1

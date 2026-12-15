@@ -11,6 +11,17 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.19.0] — 2026-12-15
+
+### Added
+- **Path-only domains** (issue #85): `match` is optional on a domain that
+  declares `triggers` — selection by staged paths alone, name-blind. The
+  shape sibling-image directories want, where slugs collide by substring
+  (`base-python` vs `base-python-nuitka`); the branch-name channel is a
+  liability there, and the path is the truth. A domain declaring neither
+  `match` nor `triggers` is now a named config error (exit 2) instead of
+  a `TypeError` traceback.
+
 ## [0.18.0] — 2026-12-11
 
 ### Added

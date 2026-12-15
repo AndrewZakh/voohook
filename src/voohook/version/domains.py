@@ -38,8 +38,9 @@ class DomainResult:
 
 
 def select_domains(branch: str, domains: List[DomainConfig]) -> List[DomainConfig]:
-    """All domains whose slug matches the branch name (several = all bump)."""
-    return [domain for domain in domains if re.search(domain.match, branch)]
+    """All domains whose slug matches the branch name (several = all bump).
+    Path-only domains (``match is None``) never select by name."""
+    return [domain for domain in domains if domain.match and re.search(domain.match, branch)]
 
 
 def select_by_paths(

@@ -170,7 +170,11 @@ class DomainConfig:
 
     ``match`` selects the domain by branch-name slug (re.search — several
     domains may match and all then bump; none matches = the product only).
-    ``bump`` overrides the matched branch_flow class's bump kind; the
+    It may be omitted on a domain that declares ``triggers`` — a
+    **path-only** domain, name-blind: selection is the staged paths alone
+    (the shape sibling-image directories want, where slugs collide by
+    substring). ``bump`` overrides the matched branch_flow class's bump
+    kind; the
     default ``inherited`` takes it as-is. ``triggers`` (D2b) add selection
     by staged paths — the passenger channel. ``version_files`` reuses the
     mirror forms; the FIRST entry is the domain's source of truth: the live
@@ -182,7 +186,7 @@ class DomainConfig:
     """
 
     name: str
-    match: str
+    match: Optional[str] = None  # None = path-only (triggers required)
     bump: Optional[str] = None
     triggers: List[TriggerConfig] = field(default_factory=list)
     version_files: List[VersionFileConfig] = field(default_factory=list)
@@ -566,7 +570,14 @@ def _validate_domains(cfg: AppConfig, spec: VersionSpec, where: str) -> None:
 
     for domain in cfg.domains:
         label = f"domains[{domain.name}]"
-        require_regex(domain.match, f"{label}.match", where)
+        if domain.match is not None:
+            require_regex(domain.match, f"{label}.match", where)
+        elif not domain.triggers:
+            raise ConfigError(
+                f"{where}: {label}: declares neither match nor triggers — "
+                "it can never be selected (path-only domains omit match, "
+                "but must declare triggers)"
+            )
         if not domain.version_files:
             raise ConfigError(
                 f"{where}: {label}.version_files: a domain must declare its "
