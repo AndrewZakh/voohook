@@ -90,14 +90,20 @@ uses for names:
    regexes, not globs). Order is priority — carve-outs (tests, assets)
    come before the directory catch-all, and a shadowed rule draws the
    same warning `branch_flow` already emits for class ordering.
-   **Hook-written artifacts are invisible to the classifier**: the master
-   file and every `version_files` entry — the product's and every
-   domain's — are excluded before the first rule runs. A version mirror
-   is the bump's *output*, not evidence of service work; without the
-   exclusion, a commit staging only the hook's own writes re-triggered
-   its domain — the feedback loop a live adoption caught (2026-12-10).
-   The slug channel is unaffected: intentional work that happens to
-   touch only a mirror rides a named branch.
+   **Hook-written lines are invisible to the classifier**: the master file
+   and every `version_files` entry — the product's and every domain's —
+   are excluded from classification only up to the LINES the hook owns:
+   a text mirror's match lines (a multi-line match — a Cargo.lock stanza
+   — covers all of its lines), a key mirror's YAML key line. A file
+   whose staged change consists solely of those lines is the bump's
+   *output*, not evidence of service work (the #75 feedback loop stays
+   cut); any other staged line in such a file — a dependency added in a
+   mirrored `pyproject.toml`, a `RUN` in a mirrored Dockerfile — is
+   human work and classifies. A hand edit of only the version value is
+   the catch-up channel, not work: it stays invisible. Anything
+   unresolvable counts as human work — the classifier errs loud. The
+   slug channel is unaffected: intentional work that happens to touch
+   only a mirror rides a named branch.
 2. **Selection** stays the D2 union: slug ∪ paths. A domain is
    path-selected iff at least one staged file lands in a non-`ignore`
    trigger. Shared root-level files match no domain's triggers — the
@@ -270,6 +276,8 @@ domains:
 | 27 | an ignore-class branch, the trigger names an explicit kind | the domain bumps with it; the product untouched |
 | 28 | an ignore-class branch, the trigger says `inherited` | no domain bump — nothing to inherit |
 | 29 | a hand bump ahead on an ignore-class branch | survives — a domain is never written backwards |
+| 30 | a real change inside a mirror file (a dependency, a Dockerfile `RUN`) | the file classifies — the passenger is not missed |
+| 31 | a hand edit of only the version value in a mirror | invisible — the catch-up channel is not work |
 
 ## Non-goals
 
@@ -319,9 +327,12 @@ per fix):
 - **core/11 — ignore-class branches:** explicit trigger effects write
   while the product stays untouched; no domain is ever forced backwards
   (a hand bump survives); matrix cases 27–29.
+- **core/12 — span-aware invisibility:** hook-written means the LINES the
+  hook owns, not the whole file — a real change inside a mirror file
+  classifies again (the #83 over-correction of #75); matrix cases 30–31.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
-the matrix cases 14–29 are enforced by `tests/version/test_triggers.py`,
+the matrix cases 14–31 are enforced by `tests/version/test_triggers.py`,
 the example configs by `tests/version/test_example_configs.py`.
 
 ## Relation to sprint 1 (operation reliability)

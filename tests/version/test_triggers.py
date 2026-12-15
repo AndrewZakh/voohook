@@ -422,3 +422,47 @@ def test_hand_bump_survives_on_ignore_class(repo, git):
     assert result.domains == []  # the master is hook-written: invisible
     assert "tp1: v9.9.9" in (repo / "env.yml").read_text(encoding="utf-8")
     assert read_version(repo) == "v1.2.3"
+
+
+# core/12 — span-aware invisibility: a mirror file is hook-written only up
+# to the lines the hook owns; a real change in it classifies (issue #83,
+# matrix cases 30–31)
+def seed_mirror_on_trunk(git, repo) -> None:
+    (repo / "services/tp1").mkdir(parents=True, exist_ok=True)
+    (repo / "services/tp1/pyproject.toml").write_text(
+        'version = "v1.0.0"\n', encoding="utf-8"
+    )
+    git("add", "services/tp1/pyproject.toml", cwd=repo)
+    git("commit", "-m", "seed the mirror on the trunk", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+
+
+def test_real_change_in_a_mirror_fires(repo, git):
+    seed_master(git, repo)
+    seed_mirror_on_trunk(git, repo)
+    git("checkout", "-b", "feature/login", cwd=repo)
+    mirror = repo / "services/tp1/pyproject.toml"
+    mirror.write_text(
+        'version = "v1.0.0"\n[project]\ndependencies = ["requests"]\n',
+        encoding="utf-8",
+    )
+    git("add", "services/tp1/pyproject.toml", cwd=repo)
+    result = run_hook(
+        AppConfig(domains=[mirror_domain(CARVE_TESTS, CATCH_ALL)]), repo=repo
+    )
+    (one,) = result.domains
+    assert one.selected_by == "paths"  # the dependency line is human work
+    assert str(one.version) == "v1.1.0"
+
+
+def test_version_only_edit_in_a_mirror_stays_invisible(repo, git):
+    seed_master(git, repo)
+    seed_mirror_on_trunk(git, repo)
+    git("checkout", "-b", "feature/login", cwd=repo)
+    mirror = repo / "services/tp1/pyproject.toml"
+    mirror.write_text('version = "v1.4.2"\n', encoding="utf-8")  # hand catch-up
+    git("add", "services/tp1/pyproject.toml", cwd=repo)
+    result = run_hook(
+        AppConfig(domains=[mirror_domain(CARVE_TESTS, CATCH_ALL)]), repo=repo
+    )
+    assert result.domains == []  # the version line alone is the hook's own
