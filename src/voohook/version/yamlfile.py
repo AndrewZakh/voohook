@@ -86,17 +86,21 @@ def write_key(text: str, path: str, value: str) -> str:
 _KEY_LINE_TEMPLATE = r"""^(?P<indent>[ \t]*)(?P<open>["']?)(?P<key>%s)(?P=open)[ \t]*:(?P<rest>.*)$"""
 
 
-def _write_block_mapping_text(text: str, segments: List[Segment], value: str) -> Optional[str]:
-    """Line-oriented edit of an all-mapping path; None when not applicable."""
+def _locate_key_line(
+    text: str, segments: List[Segment]
+) -> Optional[Tuple[int, "re.Match[str]"]]:
+    """Line-oriented walk down an all-mapping path to the final key's
+    line: (line index, the key line's match). None when the path shape is
+    not line-editable (lists, flow collections, missing nested keys)."""
     if any(seg.type != KEY for seg in segments):
         return None
     lines = text.splitlines(keepends=True)
     search_from = 0
     parent_indent: Optional[int] = None  # None = top level (indent must be 0)
-    final: Optional[Tuple[int, re.Match]] = None
+    final: Optional[Tuple[int, "re.Match[str]"]] = None
     for position, seg in enumerate(segments):
         regex = re.compile(_KEY_LINE_TEMPLATE % re.escape(seg.value))
-        found: Optional[Tuple[int, re.Match]] = None
+        found: Optional[Tuple[int, "re.Match[str]"]] = None
         j = search_from
         while j < len(lines):
             body, _terminator = _split_line(lines[j])
@@ -118,8 +122,24 @@ def _write_block_mapping_text(text: str, segments: List[Segment], value: str) ->
         search_from = line_index + 1
         parent_indent = len(match.group("indent"))
         final = found
+    return final
 
-    line_index, match = final  # type: ignore[union-attr]
+
+def find_key_line(text: str, path: str) -> Optional[int]:
+    """The line index the key at ``path`` lives on (line-editable paths
+    only; None otherwise). The span-aware classifier uses it to know
+    which lines of a YAML master the hook owns."""
+    located = _locate_key_line(text, parse_path(path))
+    return None if located is None else located[0]
+
+
+def _write_block_mapping_text(text: str, segments: List[Segment], value: str) -> Optional[str]:
+    """Line-oriented edit of an all-mapping path; None when not applicable."""
+    located = _locate_key_line(text, segments)
+    if located is None:
+        return None
+    lines = text.splitlines(keepends=True)
+    line_index, match = located
     body, terminator = _split_line(lines[line_index])
     rest = re.match(r"^(?P<sep>\s*)(?P<value>.*?)(?P<trailing>\s*(?:#.*)?)$", match.group("rest"))
     old = rest.group("value").strip()

@@ -31,7 +31,7 @@ from .domains import (
 )
 from .flow import IGNORE, INCREMENT, KEEP, BranchClass, chain_from, match_class, resolve_target
 from .versions import RegexVersion, VersionError, VersionSpec
-from .yamlfile import VersionFileError, read_key, write_key
+from .yamlfile import VersionFileError, find_key_line, read_key, write_key
 
 log = logging.getLogger("voohook")
 
@@ -195,14 +195,18 @@ def run_hook(
         has_triggers = any(domain.triggers for domain in cfg.domains)
         staged: List[str] = []
         if has_triggers:
-            # hook-written artifacts never classify: the master file and
-            # every mirror are the bump's OUTPUT, not evidence of service
-            # work (a bump-only commit must not re-trigger its domain)
-            hook_written = _hook_written_paths(cfg)
+            # hook-written artifacts never classify — but only up to the
+            # lines the hook owns (core/12): a mirror file whose staged
+            # change is solely version lines is the bump's OUTPUT; any
+            # other staged line in it is human work and classifies
+            hook_specs = _hook_written_specs(cfg)
             staged = [
                 path
                 for path in gittools.staged_files(root)
-                if path not in hook_written
+                if not (
+                    path in hook_specs
+                    and _hook_only_change(root, path, hook_specs[path])
+                )
             ]
             # the audit's ground truth: tracked files plus what is being
             # committed — a brand-new service directory is not "moved"
@@ -333,21 +337,67 @@ def run_hook(
     )
 
 
-def _hook_written_paths(cfg: AppConfig) -> set:
-    """The files the hook itself writes: the master version file, the
-    product's mirrors and every domain's mirrors. The trigger classifier
-    never sees them (D2b, core/8) — a version mirror is the bump's
-    output, not evidence of domain work."""
-    paths = {Path(cfg.version.file).as_posix()}
+def _hook_written_specs(cfg: AppConfig) -> dict:
+    """What the hook owns, per file: rel path -> [(kind, locator)].
+
+    A locator is ("key", dotted-path) for the master and key-mirrors, or
+    ("regex", compiled) for text mirrors. The LINES a locator's match
+    covers are the hook's writing territory in that file — everything
+    else in it may be human work (D2b, core/12)."""
+    specs: dict = {}
+
+    def add(rel: Optional[str], spec) -> None:
+        if rel:
+            specs.setdefault(Path(rel).as_posix(), []).append(spec)
+
+    add(cfg.version.file, ("key", cfg.version.key))
     entries = [
         *cfg.version_files,
         *(e for d in cfg.domains for e in d.version_files),
     ]
     for entry in entries:
-        rel = entry.path or entry.file
-        if rel:
-            paths.add(Path(rel).as_posix())
-    return paths
+        if entry.file is not None:
+            add(entry.file, ("key", entry.key))
+        elif entry.path is not None:
+            add(entry.path, ("regex", re.compile(entry.regex, re.MULTILINE)))
+    return specs
+
+
+def _hook_only_change(root: Path, rel: str, specs: list) -> bool:
+    """True when the staged change to ``rel`` consists solely of lines the
+    hook owns: the texts at HEAD and in the index, with every spec's match
+    lines cut out, are equal. Anything unresolvable (deleted file, an
+    unlocatable key, a failed read) counts as human work — the classifier
+    stays loud rather than silent."""
+    staged_text = gittools.staged_text(root, rel)
+    if staged_text is None:
+        return False  # deleted in the index: restructuring, not a bump
+    head_text = gittools.read_file_from_ref(root, "HEAD", rel) or ""
+    return _without_hook_lines(staged_text, specs) == _without_hook_lines(
+        head_text, specs
+    )
+
+
+def _without_hook_lines(text: str, specs: list) -> str:
+    """The text minus every line a spec's match covers (a multi-line
+    regex match — a Cargo.lock stanza — covers all of its lines)."""
+    cut: set = set()
+    for kind, locator in specs:
+        if kind == "regex":
+            for m in locator.finditer(text):
+                if m.end() <= m.start():
+                    continue
+                first = text.count("\n", 0, m.start())
+                last = text.count("\n", 0, m.end() - 1)
+                cut.update(range(first, last + 1))
+        else:
+            line = find_key_line(text, locator)
+            if line is not None:
+                cut.add(line)
+    return "".join(
+        line for index, line in enumerate(text.splitlines(keepends=True))
+        if index not in cut
+    )
 
 
 def _run_domain(

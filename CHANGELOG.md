@@ -11,6 +11,21 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.21.0] — 2026-12-15
+
+### Fixed
+- **Span-aware mirror invisibility** (issue #83 — the over-correction of
+  #75): a mirror file excluded from trigger classification is now
+  invisible only up to the LINES the hook owns — a text mirror's match
+  lines (a multi-line Cargo.lock stanza covers all of them), a key
+  mirror's YAML key line. A staged change consisting solely of those
+  lines is still the bump's output (the bump-only feedback loop stays
+  cut), but any other staged line in the file — a dependency added in a
+  mirrored `pyproject.toml`, a `RUN` in a mirrored Dockerfile — is human
+  work and classifies again: the missed passenger D2b exists to prevent.
+  A hand edit of only the version value stays invisible (the catch-up
+  channel); anything unresolvable classifies — the classifier errs loud.
+
 ## [0.20.0] — 2026-12-15
 
 ### Fixed
