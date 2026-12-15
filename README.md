@@ -185,7 +185,10 @@ silently keep an old label.
 
 - **Selection by the branch-name slug** (`match`): the name declares
   intent — `feature/tooling-2/test_project_1_policy` bumps the product and
-  the `test_project_1` domain, whatever files the commit touches.
+  the `test_project_1` domain, whatever files the commit touches. Anchor
+  the regex to branch segments (`(^|/)test_project_1([_-]|$)`) — a bare
+  word matches by substring anywhere and warns at load: generated branch
+  names hit it by accident.
 - **Selection by path triggers** — ordered rules over the staged paths,
   for everything the name cannot say:
 

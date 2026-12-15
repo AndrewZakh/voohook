@@ -39,7 +39,7 @@ branch_flow:
 
 domains:
   - name: test_project_1
-    match: 'test_project_1'
+    match: '(^|/)test_project_1([_-]|$)'
     triggers:
       - paths: ['^services/test_project_1/(.*/)?tests/']
         bump: ignore
@@ -50,7 +50,7 @@ domains:
         key: domains.test_project_1
 
   - name: test_project_2
-    match: 'test_project_2'
+    match: '(^|/)test_project_2([_-]|$)'
     version_files:
       - file: services/test_project_2/release.yml
         key: version
