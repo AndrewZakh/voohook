@@ -124,7 +124,10 @@ is the hook's, every other line is yours and classifies as work. For
 upstream-tracking base images (`3.1.7-2` = upstream-revision) declare
 custom groups in the source of truth's `parse_regex` and use them in
 the `ARG` regex — see
-[version-domains.md](version-domains.md) for the domain machinery.
+[version-domains.md](version-domains.md) for the domain machinery. The
+dotted `upstream` group orders component-wise (`3.1.8-1` > `3.1.7-3`),
+so a hand-set upstream move survives the no-downgrade floor; it cannot
+be bumped — the upstream moves by hand, the revision by the hook.
 
 ## Go
 

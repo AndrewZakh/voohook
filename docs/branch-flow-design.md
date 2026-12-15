@@ -121,7 +121,11 @@ set and present in `parse_regex`.
 7. The modified file is `git add`-ed (`hooks.auto_stage`).
 
 Version comparison: the numeric `parse_regex` groups left to right (major → minor → patch);
-non-numeric groups (`mark`) don't participate in the comparison.
+non-numeric groups (`mark`) don't participate in the comparison. A **dotted** group value —
+the upstream-tracking shape `(?P<upstream>\d+\.\d+\.\d+)-(?P<revision>\d+)` — decomposes into
+its components and orders component-wise (`3.1.8-1` > `3.1.7-3`: the hand-set upstream wins
+the no-downgrade floor). Dotted groups order, but cannot be bumped — the upstream moves by
+hand, the documented catch-up channel.
 
 ## Live base (the feat-1 / feat-2 scenario)
 

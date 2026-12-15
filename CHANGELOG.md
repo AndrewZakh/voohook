@@ -11,6 +11,20 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.24.0] — 2026-12-15
+
+### Fixed
+- **Compound numeric groups order component-wise** (issue #100 — the
+  0.20.0 promise, kept honest): a named group capturing a dotted value —
+  the upstream-tracking shape `(?P<upstream>\d+\.\d+\.\d+)-(?P<revision>\d+)`
+  the mirror cookbook points base images to — was silently dropped from
+  `compare()`, so a hand-set upstream bump (`3.1.8-1`) compared as OLDER
+  than base + one revision (`3.1.7-3`) and the hook overwrote it
+  backwards. Dotted values now decompose into their components and order
+  component-wise; single-integer groups and build marks behave exactly as
+  before, and a dotted group still cannot be bumped (the upstream moves
+  by hand — the documented catch-up channel).
+
 ## [0.23.0] — 2026-12-15
 
 ### Added
