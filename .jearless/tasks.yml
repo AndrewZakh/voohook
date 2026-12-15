@@ -236,6 +236,10 @@ tasks:
       summary: the sprint release — the windows dispatch, the changelog
         section, the PyPI publish, the verify
       story_points: 1
+    - id: 6
+      summary: the bugfix-wave release — windows dispatch, PyPI 0.23.0,
+        backlog strike
+      story_points: 1
   planning:
     - id: 1
       summary: 'sprint 2 planning — version domains: the decided spec (Q1-Q6),
