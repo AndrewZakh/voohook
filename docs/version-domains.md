@@ -150,11 +150,38 @@ uses for names:
 truth.** The live base is read from the FIRST entry; every entry is written.
 The first element is also the hand-edit channel: a human may set a domain
 version forward by editing it directly, and the no-downgrade rule guards the
-floor. The typical shape: the first entry is the domain's key in the shared
+floor — a hand-set value BELOW the target is refused. That refusal is a
+typo guard, and it has one declared exception (below). The typical shape:
+the first entry is the domain's key in the shared
 master file (`env.yml` → `domains.test_project_1`), the rest are text mirrors — a
 service's `pyproject.toml`, an image-label source file. Key-mirrors are a
 global mechanism (core/5): `key` beside `regex`, available to the product
 version too.
+
+*A declared rollback (2026-12-16, issue #108).* Not every domain version is
+the team's own. A domain can wrap a **third-party** version —
+`<upstream>-<revision>`, a base image pinned to an upstream release — and
+there a value BELOW the target's is a legitimate edit: the upstream itself
+rolled back. Such a domain declares it:
+
+```yaml
+domains:
+  - name: test_project_1
+    rollback: true            # the version may move BACKWARDS by hand
+    version_files:
+      - file: env.yml
+        key: domains.test_project_1
+```
+
+On a `rollback` domain a value staged **by hand** in the source of truth IS
+the truth, whatever its order against the target: the hook never moves the
+source, it only makes the mirrors equal to it. The hand-set source selects
+the domain by itself — no trigger is needed — so a key edited alone no
+longer leaves its mirrors stale. Without the flag nothing changes: a
+hand-set lower value is still refused, because for a team's own semver a
+lower value is a typo, not a rollback. Declared, not implied — the config
+says which kind of version this is. The product version has no such flag:
+a product never rolls back.
 
 *First adoption is a declaration, not a bump (2026-12-15, issue #104).*
 When the target gives no anchor for a domain, the local value IS the anchor:
@@ -281,7 +308,7 @@ domains:
 | 4 | `feature/tooling-2/test_project_1_ingestion_policy` | product minor + the test_project_1 domain |
 | 5 | first `version_files` entry ahead of a mirror | the live base comes from the first; all entries are written |
 | 6 | hand-edit of the first entry, forward | honored — the hand-edit channel |
-| 7 | hand-edit backward | refused — the no-downgrade rule, per domain |
+| 7 | hand-edit backward | refused — the no-downgrade rule, per domain (see 39 for the declared exception) |
 | 8 | a domain behind the integration branch | catch-up on `release-s{n}`, not a skip |
 | 9 | a hotfix naming one slug | product patch + that domain's patch |
 | 10 | `--check`, any level would bump | exit 1, the level named |
@@ -313,6 +340,10 @@ domains:
 | 36 | only the tag FORMAT of a mirror line changes (`3.1.7` → `3.1.7-1`) | not work — the domain does not fire |
 | 37 | a format migration: the target's value does not parse, the tree's does | declared — the branch is the migration |
 | 38 | the key migrated, the mirror left in the old format, plus a real change | exit 1 — the hook does not rewrite what it cannot read |
+| 39 | `rollback: true`, a hand-set value BELOW the target (an upstream rollback) | kept — the hand value is the truth; only the mirrors are written |
+| 40 | `rollback: true`, the source of truth edited by hand, nothing else touched | the domain is selected by that alone; the mirrors follow the hand value |
+| 41 | no `rollback`, the same hand-set lower value | refused — the computed bump wins, as in case 7 |
+| 42 | `--check` when only mirrors would be synced | names the value the mirrors must get (the hand value), not the target's |
 
 ## Non-goals
 
@@ -373,10 +404,13 @@ per fix):
 - **core/15 — first adoption is a declaration:** the seed is the anchor,
   a format migration declares itself, a mirror line is the hook's when
   either form matches; matrix cases 34–38.
+- **core/16 — a declared rollback:** `rollback: true` on a domain wrapping
+  a third-party version — a hand-set value is the truth above or below the
+  target, and a hand-set source selects its domain; matrix cases 39–42.
 
 Runnable end to end in [examples/owlfood](../examples/owlfood/README.md);
 the matrix cases 14–32 are enforced by `tests/version/test_triggers.py`,
-the domain engine cases (1–13, 34–38) by `tests/version/test_domains.py`,
+the domain engine cases (1–13, 34–42) by `tests/version/test_domains.py`,
 case 33 by `tests/version/test_versions.py` (the ordering) and
 `tests/version/test_domains.py` (end to end), the example configs by
 `tests/version/test_example_configs.py`.

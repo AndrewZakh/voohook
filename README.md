@@ -223,6 +223,16 @@ silently keep an old label.
   pipeline can scope deploys without parsing paths. No behavior change
   inside voohook: what the flag means downstream is the pipeline's
   decision.
+- **Declared rollback** (`rollback: true`): by default a domain never
+  moves backwards — a hand-set value below the target is refused, because
+  for your own semver a lower number is a typo. A domain that wraps a
+  **third-party** version (`<upstream>-<revision>`, a base image pinned to
+  an upstream release) declares otherwise: there a lower value is a real
+  upstream rollback. On such a domain a value you stage by hand in the
+  source of truth IS the truth, above or below the target — the hook never
+  moves it, it only brings the mirrors in line with it (and a key edited
+  by hand selects its domain on its own, so mirrors cannot go stale).
+  Declared, not implied: the config says which kind of version this is.
 - **`--json` is data, not policy**: `domains[]` carries `selected_by`,
   `current`, `next`, `files`, `would_change` — your pipeline decides what
   a bump means: build skip, test gating, deploy scoping.

@@ -777,3 +777,185 @@ def test_unreadable_in_the_tree_still_blocks(repo, git):
     git("add", "services/test_project_1/Dockerfile", cwd=repo)
     with pytest.raises(HookError, match="cannot read its source of truth"):
         run_hook(AppConfig(domains=[image_domain()]), repo=repo)
+
+
+# core/16 — a DECLARED rollback (issue #108, matrix cases 39–42). A domain
+# wrapping a third-party version (<upstream>-<revision>) declares
+# `rollback: true`; then a value staged by hand in its source of truth IS
+# the truth — above OR below the target. Without the flag nothing changes.
+# the on-disk config of a rollback domain: the adoption shape plus the flag
+# and the branch_flow of the issue (fix/ branches keep the PRODUCT untouched)
+ROLLBACK_CONFIG = ADOPTION_CONFIG.replace(
+    "domains:\n",
+    "branch_flow:\n"
+    "  - name: main\n"
+    "    regex: '^(master|main)$'\n"
+    "    protected: true\n"
+    "    policy: keep\n"
+    "  - name: tech\n"
+    "    regex: '^fix/.+'\n"
+    "    target: main\n"
+    "    policy: ignore\n"
+    "domains:\n",
+    1,
+).replace("    bump: revision\n", "    rollback: true\n    bump: revision\n", 1)
+
+
+def rollback_domain(match: str | None = None, **overrides) -> DomainConfig:
+    """A domain wrapping a third-party version that DECLARES rollback
+    (pass rollback=False for the same domain WITHOUT the flag)."""
+    return DomainConfig(
+        **{
+            "name": "test_project_1",
+            "match": match,
+            "bump": "revision",
+            "triggers": [
+                TriggerConfig(paths=[r"^services/test_project_1/"], bump="revision")
+            ],
+            "version_files": [
+                VersionFileConfig(
+                    file="env.yml", key=TP1_KEY, parse_regex=UPSTREAM_REVISION
+                ),
+                VersionFileConfig(
+                    path="services/test_project_1/Dockerfile", regex=ARG_REGEX
+                ),
+            ],
+            "rollback": True,
+            **overrides,
+        }
+    )
+
+
+def fix_ignore_flow() -> list:
+    # the issue's shape: fix/ branches keep the PRODUCT untouched
+    return [
+        BranchClass(name="master", regex=r"^master$", protected=True, policy="keep"),
+        BranchClass(name="tech", regex=r"^fix/.+", target="master", policy="ignore"),
+    ]
+
+
+def image_state(repo) -> tuple:
+    dockerfile_text = (repo / "services/test_project_1/Dockerfile").read_text(encoding="utf-8")
+    key = next(
+        line for line in (repo / "env.yml").read_text(encoding="utf-8").splitlines()
+        if "test_project_1" in line
+    )
+    content = next(
+        line for line in dockerfile_text.splitlines() if line.startswith("ARG CONTENT_VERSION=")
+    )
+    return key.split(":", 1)[1].strip().strip('"'), content.split("=", 1)[1]
+
+
+def test_declared_rollback_keeps_a_hand_set_lower_value(repo, git):
+    seed_image_on_trunk(git, repo, "3.1.7-2", key="3.1.7-2")  # the target: 3.1.7-2
+    git("checkout", "-b", "fix/rollback", cwd=repo)
+    # an upstream rollback by hand: the key AND the mirror move DOWN together
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.6-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.6-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    domain = rollback_domain()
+    result = run_hook(
+        AppConfig(branch_flow=fix_ignore_flow(), domains=[domain]), repo=repo
+    )
+    (one,) = result.domains
+    assert one.version is None  # the hand value is the truth: nothing to bump
+    assert image_state(repo) == ("3.1.6-1", "3.1.6-1")  # source and mirror agree
+    assert str(one.base) == "3.1.7-2"  # the target still carries the higher value
+
+
+def test_declared_rollback_is_stable_over_the_same_index_and_the_gate(repo, git):
+    seed_image_on_trunk(git, repo, "3.1.7-2", key="3.1.7-2")
+    (repo / ".version-hook.yml").write_text(ROLLBACK_CONFIG, encoding="utf-8")
+    git("add", ".version-hook.yml", cwd=repo)
+    git("commit", "-m", "declare rollback", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+    git("checkout", "-b", "fix/rollback", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.6-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.6-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    cfg = load_config(None, repo_root=repo)
+    for _ in range(2):  # the hook, then the hook again over the same index
+        (one,) = run_hook(cfg, repo=repo).domains
+        assert one.version is None
+        assert image_state(repo) == ("3.1.6-1", "3.1.6-1")
+    git("commit", "-qm", "rollback", cwd=repo)
+    git("push", "-q", "origin", "fix/rollback", cwd=repo)
+    git("fetch", "-q", "origin", cwd=repo)
+    git("reset", "-q", "--soft", "origin/master", cwd=repo)  # the CI job's staging
+    proc = _check(repo, "--no-fetch", "--branch", "fix/rollback")
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_rollback_flag_selects_the_domain_and_syncs_the_mirrors(repo, git):
+    # issue case 2: the key alone is edited by hand, nothing else touched —
+    # the mirrors used to stay stale with the gate GREEN
+    seed_image_on_trunk(git, repo, "3.1.7-2", key="3.1.7-2")
+    git("checkout", "-b", "fix/hand-only", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.7-5\n", encoding="utf-8"
+    )
+    git("add", "env.yml", cwd=repo)
+    domain = rollback_domain()
+    result = run_hook(
+        AppConfig(branch_flow=fix_ignore_flow(), domains=[domain]), repo=repo
+    )
+    (one,) = result.domains  # selected by the hand-set source alone
+    assert one.version is None
+    assert image_state(repo) == ("3.1.7-5", "3.1.7-5")  # the mirror followed
+
+
+def test_without_the_flag_a_hand_set_lower_value_is_still_refused(repo, git):
+    # matrix case 7 stands: the flag is the ONLY way a domain moves backwards
+    seed_image_on_trunk(git, repo, "3.1.7-2", key="3.1.7-2")
+    git("checkout", "-b", "fix/rollback", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.6-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.6-1", "RUN apk add curl\n")
+    git("add", "-A", cwd=repo)
+    domain = rollback_domain(rollback=False)
+    (one,) = run_hook(
+        AppConfig(branch_flow=fix_ignore_flow(), domains=[domain]), repo=repo
+    ).domains
+    assert str(one.version) == "3.1.7-3"  # the computed bump wins, as before
+    assert image_state(repo) == ("3.1.7-3", "3.1.7-3")
+
+
+def test_check_names_the_mirror_value_in_the_mirrors_only_case(repo, git):
+    # issue case 3: the gate used to name the TARGET's value (3.1.7-2)
+    seed_image_on_trunk(git, repo, "3.1.7-2", key="3.1.7-2")
+    (repo / ".version-hook.yml").write_text(ROLLBACK_CONFIG, encoding="utf-8")
+    git("add", ".version-hook.yml", cwd=repo)
+    git("commit", "-m", "declare rollback", cwd=repo)
+    git("push", "-q", "origin", "master", cwd=repo)
+    git("checkout", "-b", "fix/upstream-mirror", cwd=repo)
+    (repo / "env.yml").write_text(
+        "version: v1.2.3\ndomains:\n  test_project_1: 3.1.8-1\n", encoding="utf-8"
+    )
+    dockerfile(repo, "3.1.7-2", "RUN apk add curl\n")  # the mirror line left stale
+    git("add", "-A", cwd=repo)
+    proc = _check(repo, "--no-fetch", "--branch", "fix/upstream-mirror")
+    assert proc.returncode == 1
+    assert "domain test_project_1 must be 3.1.8-1" in proc.stderr
+    assert "3.1.7-2" not in proc.stderr
+
+
+def test_rollback_must_be_boolean(tmp_path):
+    (tmp_path / ".version-hook.yml").write_text(
+        "version:\n"
+        "  file: env.yml\n"
+        "  key: version\n"
+        "domains:\n"
+        "  - name: test_project_1\n"
+        "    match: test_project_1\n"
+        "    rollback: 'yes'\n"
+        "    version_files:\n"
+        f"      - file: env.yml\n        key: {TP1_KEY}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigError, match="rollback must be a boolean"):
+        load_config(None, repo_root=tmp_path)

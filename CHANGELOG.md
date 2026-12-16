@@ -11,6 +11,34 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.24.2] — 2026-12-16
+
+### Added
+- **`rollback: true` per domain — a declared rollback** (issue #108). By
+  default a domain never moves backwards: a hand-set value below the
+  target is refused, because for a team's own semver a lower number is a
+  typo. A domain wrapping a **third-party** version
+  (`<upstream>-<revision>` — a base image pinned to an upstream release)
+  declares otherwise: there a lower value is a real upstream rollback. On
+  such a domain a value staged by hand in the source of truth IS the
+  truth in either direction — the hook never moves the source, it only
+  makes the mirrors equal to it, and a hand-set source selects its domain
+  by itself. Before the flag the hook rewrote a hand rollback UPWARDS to
+  the target plus one revision — a wrong tag written by the hook itself —
+  and the CI gate could never pass that branch. Declared, not implied:
+  without the flag nothing changes. The product version has no such flag.
+
+### Fixed
+- **A hand-set source of truth no longer leaves its mirrors stale.** The
+  key line is hook-written to the classifier, so editing the key alone
+  selected no domain: source and mirror disagreed on the target with the
+  gate green. On a `rollback` domain the hand-set source selects the
+  domain and the mirrors follow.
+- **`--check` names the value the mirrors must get.** When only mirrors
+  would be synced, the failure message reported the target's value
+  (`must be 3.1.7-2`) instead of the hand value they sync to
+  (`3.1.8-1`).
+
 ## [0.24.1] — 2026-12-15
 
 ### Fixed

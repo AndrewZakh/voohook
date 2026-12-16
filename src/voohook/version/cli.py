@@ -122,9 +122,12 @@ def _check_result(result, cfg: AppConfig) -> int:
         )
         return EXIT_BLOCKED
     if result.would_change:
+        # a domain with no version to write still names the value its
+        # MIRRORS must get — that is `local` (the value they sync to), not
+        # the target's `base` (issue #108, case 3)
         domain_lines = [
             f"voohook: version check failed: domain {domain.name} must be "
-            f"{domain.version if domain.version is not None else domain.base} "
+            f"{domain.version if domain.version is not None else domain.local} "
             "(run the pre-commit hook and commit again)"
             for domain in result.domains
             if domain.files
