@@ -132,6 +132,24 @@ dotted `upstream` group orders component-wise (`3.1.8-1` > `3.1.7-3`),
 so a hand-set upstream move survives the no-downgrade floor; it cannot
 be bumped — the upstream moves by hand, the revision by the hook.
 
+**Rolling an upstream back.** A hand-set upstream move *forward* is
+honoured everywhere. A move **backwards** (`3.1.7-2` → `3.1.6-1`) is
+refused by default — the no-downgrade rule reads a lower value as a typo.
+For a base image that is wrong: the upstream itself rolled back. Declare
+it on the domain:
+
+```yaml
+domains:
+  - name: test_project_1
+    rollback: true
+```
+
+Then a value you stage by hand in the source of truth is the truth in
+either direction: the hook leaves the key alone and only brings the
+mirrors (`ARG CONTENT_VERSION=…`) in line with it. Edit the key and the
+`ARG` lines of the image in the same commit; the gate is green once they
+agree. Without the flag the behaviour is unchanged.
+
 **Adopting and migrating.** The first commit that declares a domain is a
 declaration, not a bump: seed the key with the value that is already
 deployed and the hook leaves it alone — the adoption merge request passes

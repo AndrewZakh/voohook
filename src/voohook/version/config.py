@@ -187,6 +187,13 @@ class DomainConfig:
     and every entry is written. ``product_neutral`` (D9) marks a domain
     whose changes never affect the product's contract (an emulator, a test
     bench): it behaves like any domain, and ``--json`` carries the flag.
+    ``rollback`` declares that this domain's version may legitimately move
+    BACKWARDS by hand — the shape of a domain wrapping a third-party
+    version (``<upstream>-<revision>``: an upstream rollback). On such a
+    domain a value staged by hand in the source of truth IS the truth: the
+    hook never moves it, it only makes the mirrors equal to it. Without
+    the flag the no-downgrade rule stands and a hand-set lower value is
+    refused (the guard against a typo in the key).
     """
 
     name: str
@@ -195,6 +202,7 @@ class DomainConfig:
     triggers: List[TriggerConfig] = field(default_factory=list)
     version_files: List[VersionFileConfig] = field(default_factory=list)
     product_neutral: bool = False
+    rollback: bool = False
 
 
 @dataclass
@@ -338,8 +346,9 @@ def _load_domains(cfg: AppConfig, raw: dict, path: Path) -> None:
             )
         if item.get("bump") == "inherited":
             item = {**item, "bump": None}  # the explicit default == no override
-        if "product_neutral" in item and not isinstance(item["product_neutral"], bool):
-            raise ConfigError(f"{path}: domains[{index}]: product_neutral must be a boolean")
+        for flag in ("product_neutral", "rollback"):
+            if flag in item and not isinstance(item[flag], bool):
+                raise ConfigError(f"{path}: domains[{index}]: {flag} must be a boolean")
         triggers_raw = item.get("triggers")
         if triggers_raw is not None:
             item = {**item, "triggers": _parse_triggers(triggers_raw, path, f"domains[{index}]")}

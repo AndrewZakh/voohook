@@ -25,6 +25,7 @@ from .domains import (
     DomainResult,
     audit_triggers,
     entry_value_at_ref,
+    entry_value_from_text,
     entry_value_in_worktree,
     select_by_paths,
     select_domains,
@@ -216,11 +217,24 @@ def run_hook(
                 fired = select_by_paths(domain, staged)
                 if fired is not None:
                     path_matched[domain.name] = fired
+        hand_set: set = set()
+        if cls.policy in (INCREMENT, IGNORE):
+            # a rollback domain whose source of truth carries a value staged
+            # by HAND is selected by that alone (core/16, issue #108): the
+            # key line is hook-written to the classifier, so a hand edit of
+            # it used to leave the mirrors stale with the gate green
+            hand_set = {
+                domain.name
+                for domain in cfg.domains
+                if domain.rollback and _hand_set_source(root, cfg, domain)
+            }
         if cls.policy == INCREMENT:
             selected = [
                 domain
                 for domain in cfg.domains
-                if domain.name in slug_matched or domain.name in path_matched
+                if domain.name in slug_matched
+                or domain.name in path_matched
+                or domain.name in hand_set
             ]
         elif cls.policy == IGNORE:
             # the class says the PRODUCT stays untouched — but "what a
@@ -231,6 +245,7 @@ def run_hook(
                 domain
                 for domain in cfg.domains
                 if path_matched.get(domain.name, (None, "inherited"))[1] != "inherited"
+                or domain.name in hand_set
             ]
         else:
             selected = cfg.domains
@@ -245,6 +260,7 @@ def run_hook(
                 dry_run,
                 slug=domain.name in slug_matched,
                 path_effect=path_matched.get(domain.name),
+                hand_set=domain.name in hand_set,
             )
             domain_results.append(domain_result)
             for rel_path in domain_result.files:
@@ -374,6 +390,35 @@ def _hook_written_specs(cfg: AppConfig) -> dict:
     return specs
 
 
+def _hand_set_source(root: Path, cfg: AppConfig, domain: DomainConfig) -> bool:
+    """True when the domain's source of truth (the FIRST version_files
+    entry) carries a value in the index that differs from HEAD's — a value
+    staged by hand (core/16). Compared as VALUES: re-quoting a line is not
+    a hand-set version. Unreadable on either side, absent in the index, or
+    a missing HEAD (a first adoption — its own path) → False."""
+    first = domain.version_files[0]
+    rel = first.file if first.file is not None else first.path
+    if rel is None:
+        return False
+    staged_text = gittools.staged_text(root, rel)
+    if staged_text is None:
+        return False  # deleted or untracked: nothing a hand staged
+    head_text = gittools.read_file_from_ref(root, "HEAD", rel)
+    if head_text is None:
+        return False  # the file is new in this commit: core/15 declares it
+    try:
+        staged_value = entry_value_from_text(staged_text, first, cfg.version.parse_regex)
+        head_value = entry_value_from_text(head_text, first, cfg.version.parse_regex)
+    except (VersionError, VersionFileError):
+        return False  # _run_domain reports an unreadable value, loudly
+    if staged_value is None or head_value is None:
+        return False
+    try:
+        return staged_value.compare(head_value) != 0
+    except VersionError:
+        return False  # parsed under different specs: not a hand-set version
+
+
 def _hook_only_change(root: Path, rel: str, specs: list) -> bool:
     """True when the staged change to ``rel`` consists solely of lines the
     hook owns: the texts at HEAD and in the index, with every spec's match
@@ -435,6 +480,7 @@ def _run_domain(
     dry_run: bool,
     slug: bool = True,
     path_effect: Optional[Tuple[int, str]] = None,
+    hand_set: bool = False,
 ) -> DomainResult:
     """One selected domain: policy, bump, catch-up, mirror sync (D2–D2b).
 
@@ -449,6 +495,11 @@ def _run_domain(
     ignore-class branch only an explicit trigger effect writes (inherited
     has no class kind to take there), and no domain is ever forced
     backwards — a hand bump survives the branch.
+
+    ``hand_set`` (core/16): on a domain that declares ``rollback``, a value
+    staged by hand in the source of truth IS the truth — whatever its order
+    against the target (an upstream rollback moves it DOWN). The source is
+    never moved; only the mirrors are made equal to it.
     """
     master_regex = cfg.version.parse_regex
     first = domain.version_files[0]
@@ -472,6 +523,31 @@ def _run_domain(
             f"domain {domain.name}: cannot read its source of truth "
             f"({first.file if first.key is not None else first.path}): {exc}"
         ) from exc
+    if hand_set and local is not None:
+        # A DECLARED ROLLBACK (core/16): the human staged this value in the
+        # source of truth — it is the truth, above OR below the target. The
+        # hook never moves it; it makes the mirrors equal to it. Without the
+        # domain's `rollback: true` this branch is never reached and the
+        # no-downgrade rule stands.
+        below_target = base is not None and local.compare(base) < 0
+        log.info(
+            "voohook: %s: domain %s: set by hand — %s is the truth%s",
+            branch,
+            domain.name,
+            local,
+            " (a rollback: the target has {})".format(base) if below_target else "",
+        )
+        return DomainResult(
+            name=domain.name,
+            base=base,
+            local=local,
+            version=None,
+            selected_by=("slug" if path_effect is None else "both")
+            if slug
+            else "paths",
+            product_neutral=domain.product_neutral,
+            files=_sync_entries(root, cfg, domain.version_files, local, dry_run),
+        )
     if base is None and local is not None and cls.policy != KEEP:
         # FIRST ADOPTION IS A DECLARATION, NOT A BUMP (core/15). The target
         # gives no anchor — it carries no value for the domain yet, or one

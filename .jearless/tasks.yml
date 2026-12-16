@@ -87,6 +87,11 @@ tasks:
         the anchor; a format migration declares itself; a mirror line is
         the hook's when either form matches
       story_points: 4
+    - id: 16
+      summary: a declared rollback — a domain wrapping a third-party
+        version may move backwards by hand; a hand-set source selects its
+        domain; --check names the mirror value
+      story_points: 3
   version:
     - id: 1
       summary: 'port auto_version_hook onto voohook.core'
