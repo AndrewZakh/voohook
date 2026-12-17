@@ -11,6 +11,19 @@ release v1.7.0) and
 v0.3.0). Both parents stay archived and clonable; their histories carry the
 full pre-merger changelogs. This file starts fresh at `0.1.0`.
 
+## [0.24.3] — 2026-12-17
+
+### Fixed
+- **A flaky test is now hermetic** (issue #111):
+  `test_install_prints_the_resolved_executable` built the installer's PATH
+  from the interpreter's own directory and the caller's inherited PATH —
+  so its result depended on the launching shell, not on the behaviour
+  under test: green in a maintainer's virtualenv, red under a bare `sh`
+  or in a minimal container (3 of 3 full-suite runs on a fresh clone).
+  The test now creates a fake `voohook` shim in a temporary directory,
+  gives the installer a PATH built from it alone, and asserts the printed
+  path — exactly what its name promises. No product code changed.
+
 ## [0.24.2] — 2026-12-16
 
 ### Added

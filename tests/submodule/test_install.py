@@ -141,13 +141,21 @@ def test_hooks_diagnose_missing_voohook(repo):
     assert "absolute path" in proc.stderr  # the fix is spelled out
 
 
-def test_install_prints_the_resolved_executable(repo):
-    venv_bin = Path(__import__("sys").executable).parent
+def test_install_prints_the_resolved_executable(repo, tmp_path):
+    # hermetic (issue #111): the installer prints the line when
+    # `command -v voohook` resolves — so give it a voohook to resolve, in a
+    # PATH built here. Inheriting the caller's PATH made the test depend on
+    # the launching shell (green in a maintainer's venv, red in a bare `sh`).
+    shim_dir = tmp_path / "shim-bin"
+    shim_dir.mkdir()
+    shim = shim_dir / "voohook"
+    shim.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    shim.chmod(0o755)
     proc = subprocess.run(
         [str(SCRIPTS / "install.sh"), str(repo.work)],
-        env={**os.environ, "PATH": f"{venv_bin}:{os.environ['PATH']}"},
+        env={"PATH": f"{shim_dir}{os.pathsep}/usr/bin:/bin"},
         capture_output=True,
         text=True,
         check=True,
     )
-    assert "using voohook at:" in proc.stdout
+    assert f"using voohook at: {shim}" in proc.stdout
