@@ -179,6 +179,10 @@ tasks:
       summary: the fix/ class in our own flow — a jear-type branch that
         patch-bumps
       story_points: 1
+    - id: 9
+      summary: hermetic install test — assert on the resolved executable
+        with a fake voohook shim, not on the ambient PATH (flaky)
+      story_points: 1
   docs:
     - id: 1
       summary: 'finalize README, fresh CHANGELOG, merge BACKLOGs, port branch-flow-design'
